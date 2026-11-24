@@ -1,11 +1,64 @@
 <!DOCTYPE html>
 <html lang="pt-BR">
-  <head>
-    <meta charset="UTF-8">
-    <title>Caderno de Enfermaria</title>
-  </head>
-  <body>
-    <h1>Meu caderno de enfermaria</h1>
-    <p>Esta é a minha primeira página.</p>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caderno de Enfermaria</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header>
+    <h1>Caderno de Enfermaria</h1>
+    <p class="aviso">Use apenas códigos (ex.: P-06). Não registre nome, CPF ou prontuário.</p>
+  </header>
+
+  <main>
+    <section class="card">
+      <h2 id="titulo-form">Novo paciente</h2>
+      <form id="form-paciente">
+        <input type="hidden" id="id">
+        <label>Código do paciente
+          <input type="text" id="codigo" required placeholder="Ex.: P-06">
+        </label>
+        <label>Leito
+          <input type="text" id="leito" placeholder="Ex.: 12">
+        </label>
+        <label>Data de internação
+          <input type="date" id="internacao">
+        </label>
+        <label>Diagnóstico principal
+          <input type="text" id="diagnostico">
+        </label>
+        <label>Anotações / evolução
+          <textarea id="anotacoes" rows="5"></textarea>
+        </label>
+        <div class="botoes">
+          <button type="submit">Salvar</button>
+          <button type="button" id="cancelar">Cancelar</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="card">
+      <div class="topo">
+        <h2>Pacientes internados</h2>
+        <input type="search" id="busca" placeholder="Buscar por código, leito ou diagnóstico">
+      </div>
+      <div id="lista"></div>
+    </section>
+
+    <section class="card">
+      <h2>Backup</h2>
+      <p>O backup contém dados de pacientes. Guarde o arquivo com cuidado.</p>
+      <div class="botoes">
+        <button type="button" id="exportar">Exportar backup</button>
+        <label class="importar">Importar backup
+          <input type="file" id="importar" accept=".json,application/json">
+        </label>
+      </div>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
 </html>
