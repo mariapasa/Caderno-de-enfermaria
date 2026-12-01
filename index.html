@@ -1,0 +1,2903 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Caderno de Enfermaria • Round Médico</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+    /* Custom Scrollbars */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #f1f5f9;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+    textarea {
+      resize: vertical;
+      overflow-y: hidden;
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen flex flex-col">
+
+  <!-- ================= TELA DE LOGIN & DESBLOQUEIO ================= -->
+  <div id="login-screen" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/90 backdrop-blur-md p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-100 max-w-md w-full p-8 text-center space-y-6">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-full bg-blue-50 text-blue-600 ring-8 ring-blue-50/50">
+        <i data-lucide="hospital" class="w-8 h-8"></i>
+      </div>
+      <div>
+        <h1 class="text-2xl font-bold text-slate-900">Caderno de Enfermaria</h1>
+        <p class="text-sm text-slate-500 mt-1">Acesso Restrito • Sincronização em Nuvem</p>
+      </div>
+
+      <form id="login-form" onsubmit="handlePinLogin(event)" class="space-y-4 text-left">
+        <div>
+          <label for="login-password" class="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Senha de Acesso</label>
+          <div class="relative">
+            <input type="password" id="login-password" inputmode="numeric" required placeholder="••••••••" 
+                   class="w-full px-4 py-3 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-blue-600 focus:border-transparent transition pr-10 text-slate-900 font-medium text-center tracking-widest text-lg">
+            <button type="button" onclick="togglePasswordVisibility('login-password')" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+              <i data-lucide="eye" class="w-5 h-5"></i>
+            </button>
+          </div>
+        </div>
+
+        <div id="login-error" class="hidden text-xs text-red-600 flex items-center gap-1.5 font-medium bg-red-50 p-2.5 rounded-lg border border-red-100">
+          <i data-lucide="alert-circle" class="w-4 h-4 shrink-0 text-red-600"></i>
+          <span id="login-error-text">Senha incorreta. Tente novamente.</span>
+        </div>
+
+        <button type="submit" id="btn-auth-submit"
+                class="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold py-3 rounded-xl transition shadow-lg shadow-blue-600/20 flex items-center justify-center gap-2">
+          <i data-lucide="lock-open" class="w-4 h-4"></i>
+          <span id="btn-auth-label">Acessar Prontuários</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ================= NAVEGAÇÃO SUPERIOR ================= -->
+  <header class="bg-slate-900 text-white border-b border-slate-800 sticky top-0 z-30 shadow-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-blue-600 text-white flex items-center justify-center font-bold shadow-lg shadow-blue-600/30">
+          <i data-lucide="stethoscope" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="text-base sm:text-lg font-bold leading-tight">Round da Enfermaria</h1>
+            <span id="sync-indicator" class="hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+              <i data-lucide="cloud-check" class="w-3 h-3"></i> Sincronizado
+            </span>
+          </div>
+          <p id="logged-user-email" class="text-xs text-slate-400">Controle de Leitos & Sistemas Orgânicos</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="openConfigModal()" class="p-2 text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg transition" title="Configurações e Backup">
+          <i data-lucide="settings" class="w-5 h-5"></i>
+        </button>
+        <button onclick="logoutCloud()" class="flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:text-white hover:bg-slate-800 rounded-lg border border-slate-700 transition">
+          <i data-lucide="log-out" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">Sair</span>
+        </button>
+      </div>
+
+    </div>
+  </header>
+
+
+  <!-- ================= CONTEÚDO PRINCIPAL ================= -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-5">
+
+    <!-- Barras Retráteis: Links Úteis & Bloco de Notas -->
+    <div class="space-y-3">
+      <!-- Barra Retrátil: Links Úteis -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button type="button" onclick="toggleUsefulLinksPanel()"
+                class="w-full px-4 py-2.5 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition text-left">
+          <div class="flex items-center gap-2">
+            <i data-lucide="link" class="w-4 h-4 text-blue-600"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Links Úteis</span>
+            <span id="badge-has-links" class="hidden text-[10px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded-full">Salvo</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+            <span id="useful-links-toggle-label" class="hidden sm:inline">Abrir bloco de links</span>
+            <i id="chevron-useful-links" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-200"></i>
+          </div>
+        </button>
+
+        <div id="panel-useful-links" class="hidden p-4 border-t border-slate-100 space-y-3">
+          <div class="flex flex-col sm:flex-row gap-2">
+            <input type="text" id="new-link-label" placeholder="Nome do botão"
+                   class="sm:w-1/3 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600">
+            <input type="text" id="new-link-url" placeholder="Cole a URL"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();addNamedUsefulLink();}"
+                   class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600">
+            <button type="button" onclick="addNamedUsefulLink()"
+                    class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-xl transition shrink-0 flex items-center justify-center gap-1">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar Link
+            </button>
+          </div>
+
+          <div id="useful-links-clickable-preview" class="hidden flex flex-wrap gap-2 pt-1"></div>
+
+          <details class="group">
+            <summary class="text-[11px] font-semibold text-slate-500 hover:text-blue-600 cursor-pointer select-none flex items-center gap-1">
+              <i data-lucide="edit-2" class="w-3 h-3"></i> Editar lista ou renomear links em texto
+            </summary>
+            <div class="mt-2 space-y-1.5">
+              <p class="text-[10px] text-slate-400">Dica: escreva <code class="bg-slate-100 px-1 rounded">Nome do Botão: https://link.com</code> em cada linha para personalizar o título do botão.</p>
+              <textarea id="useful-links-text" rows="3" oninput="autoSaveUsefulLinks()" onkeydown="handleBulletKeyDown(event, this)"
+                        placeholder=""
+                        class="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 leading-relaxed"></textarea>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Barra Retrátil: Bloco de Notas -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button type="button" onclick="toggleNotepadPanel()"
+                class="w-full px-4 py-2.5 flex items-center justify-between bg-slate-50/80 hover:bg-slate-100/80 transition text-left">
+          <div class="flex items-center gap-2">
+            <i data-lucide="notebook-pen" class="w-4 h-4 text-indigo-600"></i>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-700">Bloco de Notas</span>
+            <span id="badge-has-notepad" class="hidden text-[10px] font-bold bg-indigo-100 text-indigo-700 px-2 py-0.5 rounded-full">Salvo</span>
+          </div>
+          <div class="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
+            <span id="notepad-toggle-label" class="hidden sm:inline">Abrir bloco de notas</span>
+            <i id="chevron-notepad" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-200"></i>
+          </div>
+        </button>
+
+        <div id="panel-notepad" class="hidden p-4 border-t border-slate-100 space-y-2">
+          <div class="flex justify-start">
+            <button type="button" onclick="insertBullet('notepad-text')" class="text-[11px] font-semibold text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded bg-slate-100">
+              + Tópico
+            </button>
+          </div>
+          <textarea id="notepad-text" rows="4" oninput="autoSaveNotepad()" onkeydown="handleBulletKeyDown(event, this)"
+                    placeholder=""
+                    class="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-600 leading-relaxed"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Cards de Navegação Principal (Clicáveis) -->
+    <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+      <button type="button" onclick="switchMainTab('active')" id="nav-card-active"
+              class="text-left bg-white p-4 rounded-2xl border-2 border-blue-600 shadow-sm flex items-center justify-between transition hover:shadow-md">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-blue-600">Leitos Ocupados</span>
+          <p id="stat-active" class="text-2xl font-extrabold text-slate-900 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
+          <i data-lucide="bed" class="w-5 h-5"></i>
+        </div>
+      </button>
+
+      <button type="button" onclick="switchMainTab('daily-todos')" id="nav-card-daily-todos"
+              class="text-left bg-white p-4 rounded-2xl border-2 border-slate-200 shadow-sm flex items-center justify-between transition hover:shadow-md hover:border-amber-300">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Pendências Abertas</span>
+          <p id="stat-todos" class="text-2xl font-extrabold text-amber-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center">
+          <i data-lucide="list-checks" class="w-5 h-5"></i>
+        </div>
+      </button>
+
+      <button type="button" onclick="switchMainTab('discharged')" id="nav-card-discharged"
+              class="text-left bg-white p-4 rounded-2xl border-2 border-slate-200 shadow-sm flex items-center justify-between transition hover:shadow-md hover:border-emerald-300">
+        <div>
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-500">Altas Dadas</span>
+          <p id="stat-discharged" class="text-2xl font-extrabold text-emerald-600 mt-1">0</p>
+        </div>
+        <div class="w-11 h-11 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center">
+          <i data-lucide="check-circle" class="w-5 h-5"></i>
+        </div>
+      </button>
+    </div>
+
+    <!-- Barra de Busca e Novo Paciente -->
+    <div class="flex flex-col sm:flex-row gap-3 items-stretch sm:items-center justify-between">
+      <div class="relative flex-1 max-w-md">
+        <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+        <input type="text" id="search-input" oninput="handleSearch()" placeholder="Buscar por leito, nome, diagnóstico ou pendência..."
+               class="w-full pl-10 pr-4 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600 shadow-sm">
+      </div>
+      <button onclick="openPatientModal()" class="bg-blue-600 hover:bg-blue-700 text-white font-semibold px-4 py-2.5 rounded-xl text-sm shadow-md shadow-blue-600/20 flex items-center justify-center gap-2 transition">
+        <i data-lucide="plus" class="w-4 h-4"></i>
+        Novo Paciente / Leito
+      </button>
+    </div>
+
+    <!-- Grade de Pacientes -->
+    <div id="patients-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+      <!-- Preenchido via JS -->
+    </div>
+
+    <!-- Lista Consolidada de Pendências Diárias -->
+    <div id="daily-todos-container" class="hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+      <!-- Preenchido via JS -->
+    </div>
+
+    <!-- Estado Vazio -->
+    <div id="empty-state" class="hidden bg-white rounded-2xl border border-slate-200 p-12 text-center space-y-3">
+      <div class="w-14 h-14 rounded-full bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
+        <i data-lucide="clipboard-list" class="w-7 h-7"></i>
+      </div>
+      <h3 id="empty-title" class="text-base font-bold text-slate-800">Nenhum paciente cadastrado</h3>
+      <p id="empty-desc" class="text-sm text-slate-500 max-w-sm mx-auto">Adicione um novo leito para começar a organizar o round diário.</p>
+    </div>
+
+  </main>
+
+
+  <!-- ================= MODAL: CADASTRAR / EDITAR PACIENTE ================= -->
+  <div id="patient-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-6 space-y-5 my-8">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <h2 id="patient-modal-title" class="text-lg font-bold text-slate-900">Novo Paciente</h2>
+        <button onclick="closePatientModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <form id="patient-form" onsubmit="savePatientBasicInfo(event)" class="space-y-4">
+        <input type="hidden" id="edit-patient-id">
+
+        <div class="grid grid-cols-3 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Leito *</label>
+            <input type="text" id="p-bed" required placeholder=""
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-bold focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+          <div class="col-span-2">
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Iniciais ou Nome *</label>
+            <input type="text" id="p-name" required placeholder=""
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm font-medium focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">RGHC</label>
+            <input type="text" id="p-rghc" placeholder=""
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Idade</label>
+            <input type="text" id="p-age" placeholder=""
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Peso</label>
+            <input type="text" id="p-weight" placeholder=""
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+          <div>
+            <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Data Internação</label>
+            <input type="text" id="p-admission" placeholder="DD/MM/AA" maxlength="10"
+                   class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Hipóteses Diagnósticas / Motivo Internação</label>
+          <textarea id="p-diagnosis" rows="2" placeholder=""
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Comorbidades / Antecedentes</label>
+          <textarea id="p-comorbidities" rows="2" placeholder=""
+                    class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Alergias</label>
+          <input type="text" id="p-allergies" placeholder=""
+                 class="w-full px-3 py-2 border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-600">
+        </div>
+
+        <div class="flex justify-end gap-2 pt-2 border-t border-slate-100">
+          <button type="button" onclick="closePatientModal()" class="px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-100 rounded-xl transition">Cancelar</button>
+          <button type="submit" class="px-5 py-2 text-sm font-semibold bg-blue-600 hover:bg-blue-700 text-white rounded-xl shadow-md transition">Salvar Paciente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+  <!-- ================= MODAL: PRONTUÁRIO / ROUND DO PACIENTE ================= -->
+  <div id="round-modal" class="hidden fixed inset-0 z-40 bg-slate-900/70 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4 overflow-y-auto">
+    <div class="bg-slate-50 rounded-2xl shadow-2xl max-w-6xl w-full max-h-[94vh] flex flex-col overflow-hidden border border-slate-200">
+      
+      <!-- Cabeçalho do Prontuário -->
+      <div class="bg-white px-5 py-4 border-b border-slate-200 flex flex-wrap items-center justify-between gap-3 shrink-0">
+        <div class="flex items-center gap-3">
+          <div class="px-3 py-1.5 rounded-xl bg-blue-600 text-white font-extrabold text-sm shadow-sm">
+            Leito <span id="round-bed">-</span>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 id="round-name" class="text-lg font-bold text-slate-900">-</h2>
+              <span id="round-rghc" class="hidden text-xs font-semibold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md"></span>
+              <span id="round-age" class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md"></span>
+              <span id="round-weight" class="hidden text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md"></span>
+              <span id="round-dih" class="text-xs font-semibold text-blue-700 bg-blue-50 px-2 py-0.5 rounded-md"></span>
+              <span id="round-status-badge" class="hidden text-xs font-bold text-emerald-700 bg-emerald-100 px-2.5 py-0.5 rounded-full">Alta Dada</span>
+            </div>
+            <p id="round-diagnosis" class="text-xs text-slate-600 font-medium mt-0.5"></p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button onclick="openEditPatientModalFromRound()" class="px-3 py-1.5 text-xs font-semibold text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg flex items-center gap-1.5 transition">
+            <i data-lucide="edit-3" class="w-3.5 h-3.5"></i> Dados
+          </button>
+          <button id="btn-toggle-discharge" onclick="toggleDischargeStatus()" class="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg flex items-center gap-1.5 transition">
+            <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Dar Alta
+          </button>
+          <button id="btn-delete-patient" onclick="deleteCurrentPatientPermanently()" class="px-2.5 py-1.5 text-xs font-semibold text-red-600 hover:bg-red-50 rounded-lg transition" title="Excluir Paciente">
+            <i data-lucide="trash-2" class="w-4 h-4"></i>
+          </button>
+          <button onclick="closeRoundModal()" class="p-1.5 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-lg transition">
+            <i data-lucide="x" class="w-6 h-6"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Corpo Rolável do Prontuário -->
+      <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1">
+
+        <!-- Resumo de Comorbidades & Alergias -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 bg-white p-3.5 rounded-xl border border-slate-200 text-xs">
+          <div>
+            <span class="font-bold uppercase text-slate-400 tracking-wider">Antecedentes / Comorbidades:</span>
+            <p id="round-comorbidities" class="text-slate-700 font-medium mt-0.5">-</p>
+          </div>
+          <div>
+            <span class="font-bold uppercase text-slate-400 tracking-wider">Alergias:</span>
+            <p id="round-allergies" class="text-red-600 font-semibold mt-0.5">-</p>
+          </div>
+        </div>
+
+        <!-- Seção 1: Pendências Diárias & Aguarda (2 colunas lado a lado) -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <!-- Pendências Diárias -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Pendências Diárias</h3>
+              </div>
+              <span id="daily-count-badge" class="text-xs font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">0</span>
+            </div>
+
+            <form onsubmit="addTodoFromRound(event, 'daily')" class="flex gap-2 mb-3">
+              <input type="text" id="input-todo-daily" placeholder=""
+                     class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-amber-500">
+              <button type="submit" class="px-3 py-2 bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold rounded-xl transition">
+                + Add
+              </button>
+            </form>
+
+            <ul id="list-todos-daily" class="space-y-2 flex-1"></ul>
+          </div>
+
+          <!-- Aguarda (Exames / Pareceres / Vagas) -->
+          <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col">
+            <div class="flex items-center justify-between mb-3">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-purple-500"></span>
+                <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide">Aguarda (Exames / Pareceres)</h3>
+              </div>
+              <span id="awaits-count-badge" class="text-xs font-bold bg-purple-100 text-purple-800 px-2 py-0.5 rounded-full">0</span>
+            </div>
+
+            <form onsubmit="addTodoFromRound(event, 'awaits')" class="flex gap-2 mb-3">
+              <input type="text" id="input-todo-awaits" placeholder=""
+                     class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-purple-500">
+              <button type="submit" class="px-3 py-2 bg-purple-600 hover:bg-purple-700 text-white text-xs font-bold rounded-xl transition">
+                + Add
+              </button>
+            </form>
+
+            <ul id="list-todos-awaits" class="space-y-2 flex-1"></ul>
+          </div>
+        </div>
+
+        <!-- Seção 2: Botões Retráteis de Controles & Labs Diários (1 coluna, empilhados) -->
+        <div class="grid grid-cols-1 gap-3">
+          <!-- Controles -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <button type="button" onclick="toggleCollapsibleSection('controles')"
+                    class="w-full px-4 py-3 flex items-center justify-between bg-slate-50 hover:bg-slate-100 transition text-left">
+              <div class="flex items-center gap-2">
+                <i data-lucide="activity" class="w-4 h-4 text-rose-600"></i>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-800">Controles (SSVV / BH / Diurese)</span>
+                <span id="badge-has-controles" class="hidden text-[10px] font-bold bg-rose-100 text-rose-700 px-2 py-0.5 rounded-full">Preenchido</span>
+              </div>
+              <i id="chevron-controles" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div id="panel-controles" class="hidden p-4 border-t border-slate-100 space-y-3">
+              <!-- Input rápido para adicionar nova(s) linha(s) diária(s) -->
+              <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                <textarea id="new-controles-entry" rows="1" placeholder="Cole uma ou várias linhas de controles com data..."
+                          oninput="autoResizeTextarea(this)"
+                          onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)){event.preventDefault();addDailyLogEntry('controles');}"
+                          class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 leading-relaxed"></textarea>
+                <button type="button" onclick="addDailyLogEntry('controles')"
+                        class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-xl transition shrink-0 flex items-center justify-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar Dia(s)
+                </button>
+              </div>
+
+              <!-- Gráfico Evolutivo de Controles -->
+              <div id="controles-chart-wrapper" class="hidden bg-slate-50/60 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-rose-700 flex items-center gap-1.5">
+                    <i data-lucide="bar-chart-2" class="w-3.5 h-3.5"></i> Evolução de Controles
+                  </span>
+                  <div id="controles-metric-pills" class="flex flex-wrap gap-1.5"></div>
+                </div>
+                <div class="relative h-56 w-full bg-white rounded-xl border border-slate-100 p-2">
+                  <canvas id="chart-controles-canvas"></canvas>
+                </div>
+              </div>
+
+              <!-- Lista oculta editável (igual Links Úteis) -->
+              <details class="group">
+                <summary class="text-[11px] font-semibold text-slate-500 hover:text-rose-600 cursor-pointer select-none flex items-center gap-1">
+                  <i data-lucide="edit-2" class="w-3 h-3"></i> Editar histórico de controles em texto
+                </summary>
+                <div class="mt-2 space-y-1.5">
+                  <div class="flex justify-start">
+                    <button type="button" onclick="insertBullet('patient-controles-text')" class="text-[11px] font-semibold text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded bg-slate-100">
+                      + Tópico
+                    </button>
+                  </div>
+                  <textarea id="patient-controles-text" rows="4" oninput="autoSaveClinicalPanels()" onkeydown="handleBulletKeyDown(event, this)"
+                            placeholder=""
+                            class="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-rose-500 leading-relaxed font-mono"></textarea>
+                </div>
+              </details>
+            </div>
+          </div>
+
+          <!-- Labs Diários -->
+          <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+            <button type="button" onclick="toggleCollapsibleSection('labs')"
+                    class="w-full px-4 py-3 flex items-center justify-between bg-slate-50 hover:bg-slate-100 transition text-left">
+              <div class="flex items-center gap-2">
+                <i data-lucide="flask-conical" class="w-4 h-4 text-cyan-600"></i>
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-800">Labs Diários</span>
+                <span id="badge-has-labs" class="hidden text-[10px] font-bold bg-cyan-100 text-cyan-700 px-2 py-0.5 rounded-full">Preenchido</span>
+              </div>
+              <i id="chevron-labs" data-lucide="chevron-down" class="w-4 h-4 text-slate-500 transition-transform duration-200"></i>
+            </button>
+            <div id="panel-labs" class="hidden p-4 border-t border-slate-100 space-y-3">
+              <!-- Input rápido para adicionar nova(s) linha(s) diária(s) -->
+              <div class="flex flex-col sm:flex-row gap-2 items-stretch sm:items-end">
+                <textarea id="new-labs-entry" rows="1" placeholder="Cole um ou vários dias de exames..."
+                          oninput="autoResizeTextarea(this)"
+                          onkeydown="if(event.key==='Enter' && (event.ctrlKey || event.metaKey)){event.preventDefault();addDailyLogEntry('labs');}"
+                          class="flex-1 px-3 py-2 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 leading-relaxed"></textarea>
+                <button type="button" onclick="addDailyLogEntry('labs')"
+                        class="px-4 py-2 bg-cyan-600 hover:bg-cyan-700 text-white text-xs font-bold rounded-xl transition shrink-0 flex items-center justify-center gap-1">
+                  <i data-lucide="plus" class="w-3.5 h-3.5"></i> Adicionar Exames
+                </button>
+              </div>
+
+              <!-- Gráfico Evolutivo de Labs -->
+              <div id="labs-chart-wrapper" class="hidden bg-slate-50/60 border border-slate-200 rounded-2xl p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <span class="text-[11px] font-bold uppercase tracking-wider text-cyan-700 flex items-center gap-1.5">
+                    <i data-lucide="trending-up" class="w-3.5 h-3.5"></i> Curva Evolutiva de Exames
+                  </span>
+                  <div id="labs-metric-pills" class="flex flex-wrap gap-1.5 max-h-24 overflow-y-auto"></div>
+                </div>
+                <div class="relative h-56 w-full bg-white rounded-xl border border-slate-100 p-2">
+                  <canvas id="chart-labs-canvas"></canvas>
+                </div>
+              </div>
+
+              <!-- Lista oculta editável (igual Links Úteis) -->
+              <details class="group">
+                <summary class="text-[11px] font-semibold text-slate-500 hover:text-cyan-600 cursor-pointer select-none flex items-center gap-1">
+                  <i data-lucide="edit-2" class="w-3 h-3"></i> Editar histórico de exames em texto
+                </summary>
+                <div class="mt-2 space-y-1.5">
+                  <div class="flex justify-start">
+                    <button type="button" onclick="insertBullet('patient-labs-text')" class="text-[11px] font-semibold text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded bg-slate-100">
+                      + Tópico
+                    </button>
+                  </div>
+                  <textarea id="patient-labs-text" rows="4" oninput="autoSaveClinicalPanels()" onkeydown="handleBulletKeyDown(event, this)"
+                            placeholder=""
+                            class="w-full p-3 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-cyan-500 leading-relaxed font-mono"></textarea>
+                </div>
+              </details>
+            </div>
+          </div>
+        </div>
+
+        <!-- Seção 3: Revisão por Sistemas Orgânicos -->
+        <div class="space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-sm font-bold text-slate-800 uppercase tracking-wide flex items-center gap-2">
+              <i data-lucide="layers" class="w-4 h-4 text-blue-600"></i>
+              Avaliação por Sistemas
+            </h3>
+          </div>
+
+          <!-- Barra de Botões para Ativar Sistemas (Linha única) -->
+          <div id="systems-selector-bar" class="flex items-center gap-1.5 overflow-x-auto whitespace-nowrap bg-white p-2.5 rounded-2xl border border-slate-200">
+            <!-- Renderizado via JS -->
+          </div>
+
+          <!-- Grid de Sistemas Ativos -->
+          <div id="active-systems-container" class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <!-- Renderizado via JS -->
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+
+  <!-- ================= MODAL: CONFIGURAÇÕES & BACKUP ================= -->
+  <div id="config-modal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-6 space-y-5">
+      <div class="flex items-center justify-between border-b border-slate-100 pb-3">
+        <div class="flex items-center gap-2">
+          <i data-lucide="settings" class="w-5 h-5 text-blue-600"></i>
+          <h2 class="text-base font-bold text-slate-900">Conta & Backup</h2>
+        </div>
+        <button onclick="closeConfigModal()" class="text-slate-400 hover:text-slate-600 p-1">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+
+      <!-- Informações da Conta Conectada -->
+      <div class="space-y-2 bg-slate-50 p-3.5 rounded-xl border border-slate-200">
+        <h3 class="text-xs font-bold uppercase text-slate-400 tracking-wider">Sincronização Automática</h3>
+        <p class="text-xs text-slate-600">Status da Nuvem: <strong id="config-user-email" class="text-slate-900">Conectado</strong></p>
+        <p class="text-[11px] text-emerald-700 flex items-center gap-1 font-medium">
+          <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i> Alterações salvas automaticamente.
+        </p>
+      </div>
+
+      <hr class="border-slate-100">
+
+      <!-- Backup JSON -->
+      <div class="space-y-3">
+        <h3 class="text-xs font-bold uppercase text-slate-400 tracking-wider">Cópia de Segurança (JSON)</h3>
+        <p class="text-xs text-slate-500">Você também pode baixar ou restaurar uma cópia em arquivo JSON a qualquer momento.</p>
+        <div class="grid grid-cols-2 gap-2">
+          <button onclick="exportData()" class="px-3 py-2.5 bg-blue-50 hover:bg-blue-100 text-blue-700 font-semibold text-xs rounded-xl border border-blue-200 flex items-center justify-center gap-1.5 transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Exportar JSON
+          </button>
+          <label class="px-3 py-2.5 bg-slate-50 hover:bg-slate-100 text-slate-700 font-semibold text-xs rounded-xl border border-slate-200 flex items-center justify-center gap-1.5 cursor-pointer transition">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Importar JSON
+            <input type="file" accept=".json" onchange="importData(event)" class="hidden">
+          </label>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+
+  <!-- Toast Notification -->
+  <div id="toast-notification" class="hidden fixed bottom-5 right-5 z-50 bg-slate-900 text-white text-xs font-semibold px-4 py-3 rounded-xl shadow-xl border border-slate-700 flex items-center gap-2">
+    <i data-lucide="info" class="w-4 h-4 text-blue-400"></i>
+    <span id="toast-message">Salvo</span>
+  </div>
+
+
+  <!-- ================= JAVASCRIPT + FIREBASE CLOUD SYNC ================= -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { 
+      getAuth, 
+      signInAnonymously,
+      onAuthStateChanged 
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { 
+      getFirestore, 
+      doc, 
+      setDoc, 
+      onSnapshot 
+    } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // =========================================================================
+    // CHAVES DO PROJETO FIREBASE CONECTADAS
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyAYy_68ZtIRj_36IuZ8Jlu3t0qjBgESy6Y",
+      authDomain: "caderno-de-enfermaria.firebaseapp.com",
+      projectId: "caderno-de-enfermaria",
+      storageBucket: "caderno-de-enfermaria.firebasestorage.app",
+      messagingSenderId: "499358832460",
+      appId: "1:499358832460:web:fd70d33ca04319dd0161e9",
+      measurementId: "G-YPWX0ETK8B"
+    };
+
+    const ACCESS_PIN = "2202";
+    const UNLOCK_STORAGE_KEY = "enfermaria_pin_unlocked";
+    const LOCAL_BACKUP_KEY = "enfermaria_patients_cache_v1";
+    const LOCAL_LINKS_KEY = "enfermaria_useful_links_v1";
+    const LOCAL_NOTEPAD_KEY = "enfermaria_notepad_v1";
+
+    const isConfigured = firebaseConfig.apiKey && !firebaseConfig.apiKey.startsWith("COLE_");
+    let app = null;
+    let auth = null;
+    let db = null;
+    let currentUser = null;
+    let unsubscribeSnapshot = null;
+    let saveDebounceTimer = null;
+
+    if (isConfigured) {
+      app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    const SYSTEM_PRESETS = [
+      { id: 'dispositivos', label: 'Dispositivos', icon: 'syringe', color: 'slate' },
+      { id: 'neuro', label: 'Neuro', icon: 'brain', color: 'indigo' },
+      { id: 'cardio', label: 'Cardio', icon: 'heart-pulse', color: 'rose' },
+      { id: 'respiratorio', label: 'Resp', icon: 'wind', color: 'sky' },
+      { id: 'hemato', label: 'Hemato', icon: 'droplet', color: 'red' },
+      { id: 'renal', label: 'Renal/Met', icon: 'activity', color: 'amber' },
+      { id: 'infecto', label: 'Infecto', icon: 'shield-alert', color: 'emerald' }
+    ];
+
+    let patients = [];
+    let usefulLinksText = '';
+    let notepadText = '';
+    let currentMainTab = 'active';
+    let currentPatientId = null;
+    let toastTimeout = null;
+    let showCustomSystemForm = false;
+    let editingAtbState = null;
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#039;");
+    }
+
+    function formatAgeDisplay(ageStr) {
+      if (!ageStr) return 'Idade N/I';
+      const clean = String(ageStr).trim();
+      if (!clean) return 'Idade N/I';
+      if (/^\d+$/.test(clean)) return `${clean}a`;
+      return clean;
+    }
+
+    function getTodayDDMMAA() {
+      const now = new Date();
+      const dd = String(now.getDate()).padStart(2, '0');
+      const mm = String(now.getMonth() + 1).padStart(2, '0');
+      const aa = String(now.getFullYear()).slice(-2);
+      return `${dd}/${mm}/${aa}`;
+    }
+
+    function parseAdmissionDate(admissionDateStr) {
+      if (!admissionDateStr) return null;
+      const clean = String(admissionDateStr).trim();
+      if (!clean) return null;
+
+      if (/^\d{4}-\d{2}-\d{2}$/.test(clean)) {
+        const [y, m, d] = clean.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      if (/^\d{1,2}\/\d{1,2}\/\d{2,4}$/.test(clean)) {
+        const parts = clean.split('/');
+        const d = Number(parts[0]);
+        const m = Number(parts[1]);
+        let y = Number(parts[2]);
+        if (y < 100) y += 2000;
+        const dt = new Date(y, m - 1, d);
+        if (!isNaN(dt.getTime())) return dt;
+      }
+
+      return null;
+    }
+
+    function formatDateDDMMAA(dateObj) {
+      if (!dateObj || isNaN(dateObj.getTime())) return '';
+      const dd = String(dateObj.getDate()).padStart(2, '0');
+      const mm = String(dateObj.getMonth() + 1).padStart(2, '0');
+      const aa = String(dateObj.getFullYear()).slice(-2);
+      return `${dd}/${mm}/${aa}`;
+    }
+
+    function formatAdmissionInputDisplay(rawStr) {
+      const parsed = parseAdmissionDate(rawStr);
+      if (parsed) return formatDateDDMMAA(parsed);
+      return rawStr || '';
+    }
+
+    function calculateDIH(admissionDateStr) {
+      const adm = parseAdmissionDate(admissionDateStr);
+      if (!adm) return '';
+      const formattedDate = formatDateDDMMAA(adm);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((today - adm) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return `DIH: ${formattedDate} (Futura)`;
+      return `DIH: ${formattedDate} (D${diffDays})`;
+    }
+
+    function calculateAtbDay(startDateStr) {
+      const adm = parseAdmissionDate(startDateStr);
+      if (!adm) return '';
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const diffDays = Math.floor((today - adm) / (1000 * 60 * 60 * 24));
+      if (diffDays < 0) return `Início ${formatDateDDMMAA(adm)}`;
+      return `D${diffDays}`;
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast-notification');
+      const textEl = document.getElementById('toast-message');
+      if (!toast || !textEl) return;
+
+      textEl.innerText = msg;
+      toast.classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+
+      clearTimeout(toastTimeout);
+      toastTimeout = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 3200);
+    }
+
+    function setSyncStatus(state) {
+      const indicator = document.getElementById('sync-indicator');
+      if (!indicator) return;
+      if (state === 'saving') {
+        indicator.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-500/30';
+        indicator.innerHTML = `<i data-lucide="refresh-cw" class="w-3 h-3 animate-spin"></i> Salvando...`;
+      } else if (state === 'error') {
+        indicator.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-red-500/20 text-red-300 border border-red-500/30';
+        indicator.innerHTML = `<i data-lucide="cloud-off" class="w-3 h-3"></i> Offline (Salvo local)`;
+      } else if (state === 'local') {
+        indicator.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-700 text-slate-300 border border-slate-600';
+        indicator.innerHTML = `<i data-lucide="hard-drive" class="w-3 h-3"></i> Salvo no navegador`;
+      } else {
+        indicator.className = 'hidden sm:inline-flex items-center gap-1 text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+        indicator.innerHTML = `<i data-lucide="cloud-check" class="w-3 h-3"></i> Sincronizado`;
+      }
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function loadLocalPatientsFallback() {
+      try {
+        const raw = localStorage.getItem(LOCAL_BACKUP_KEY);
+        patients = raw ? JSON.parse(raw) : [];
+        usefulLinksText = localStorage.getItem(LOCAL_LINKS_KEY) || '';
+        notepadText = localStorage.getItem(LOCAL_NOTEPAD_KEY) || '';
+      } catch (e) {
+        patients = [];
+        usefulLinksText = '';
+        notepadText = '';
+      }
+      syncUsefulLinksUI();
+      syncNotepadUI();
+    }
+
+    // ================= LINKS ÚTEIS =================
+    function toggleUsefulLinksPanel() {
+      const panel = document.getElementById('panel-useful-links');
+      const chevron = document.getElementById('chevron-useful-links');
+      const label = document.getElementById('useful-links-toggle-label');
+      if (!panel || !chevron) return;
+
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        if (label) label.innerText = 'Ocultar links';
+        setTimeout(() => autoResizeTextarea(document.getElementById('useful-links-text')), 10);
+      } else {
+        panel.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+        if (label) label.innerText = 'Abrir bloco de links';
+      }
+    }
+
+    function syncUsefulLinksUI() {
+      const textarea = document.getElementById('useful-links-text');
+      const badge = document.getElementById('badge-has-links');
+      const preview = document.getElementById('useful-links-clickable-preview');
+
+      if (textarea && document.activeElement !== textarea) {
+        textarea.value = usefulLinksText || '';
+      }
+
+      const trimmed = (usefulLinksText || '').trim();
+      if (badge) {
+        if (trimmed.length > 0) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+
+      if (preview) {
+        const lines = trimmed.split('\n');
+        const parsedLinks = [];
+
+        lines.forEach(line => {
+          const match = line.match(/(https?:\/\/[^\s]+)/);
+          if (match) {
+            const url = match[1];
+            const urlIndex = line.indexOf(url);
+            let customName = line.substring(0, urlIndex)
+              .replace(/^[\s•\-\*]+/, '')
+              .replace(/[:\-\–\—\|>\s]+$/, '')
+              .trim();
+
+            if (!customName) {
+              customName = url.replace(/^https?:\/\//, '').slice(0, 32) + (url.length > 40 ? '...' : '');
+            }
+            parsedLinks.push({ label: customName, url });
+          }
+        });
+
+        if (parsedLinks.length > 0) {
+          preview.classList.remove('hidden');
+          preview.innerHTML = parsedLinks.map(item => `
+            <a href="${escapeHtml(item.url)}" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 text-xs font-semibold transition shadow-xs">
+              <i data-lucide="external-link" class="w-3.5 h-3.5 shrink-0"></i>
+              <span>${escapeHtml(item.label)}</span>
+            </a>
+          `).join('');
+          if (window.lucide) lucide.createIcons();
+        } else {
+          preview.classList.add('hidden');
+          preview.innerHTML = '';
+        }
+      }
+    }
+
+    function addNamedUsefulLink() {
+      const labelInput = document.getElementById('new-link-label');
+      const urlInput = document.getElementById('new-link-url');
+      if (!urlInput) return;
+
+      let url = (urlInput.value || '').trim();
+      const label = (labelInput ? labelInput.value : '').trim();
+      if (!url) return;
+
+      if (!/^https?:\/\//i.test(url)) {
+        url = 'https://' + url;
+      }
+
+      const newLine = label ? `• ${label}: ${url}` : `• ${url}`;
+      usefulLinksText = usefulLinksText ? `${usefulLinksText.trim()}\n${newLine}` : newLine;
+
+      if (labelInput) labelInput.value = '';
+      urlInput.value = '';
+
+      localStorage.setItem(LOCAL_LINKS_KEY, usefulLinksText);
+      syncUsefulLinksUI();
+      persistPatientsToCloud(false);
+      showToast("Link adicionado!");
+    }
+
+    function autoSaveUsefulLinks() {
+      const textarea = document.getElementById('useful-links-text');
+      if (textarea) autoResizeTextarea(textarea);
+      usefulLinksText = textarea ? textarea.value : '';
+      localStorage.setItem(LOCAL_LINKS_KEY, usefulLinksText);
+      syncUsefulLinksUI();
+      persistPatientsToCloud(false);
+    }
+
+    // ================= BLOCO DE NOTAS =================
+    function toggleNotepadPanel() {
+      const panel = document.getElementById('panel-notepad');
+      const chevron = document.getElementById('chevron-notepad');
+      const label = document.getElementById('notepad-toggle-label');
+      if (!panel || !chevron) return;
+
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        if (label) label.innerText = 'Ocultar notas';
+        setTimeout(() => autoResizeTextarea(document.getElementById('notepad-text')), 10);
+      } else {
+        panel.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+        if (label) label.innerText = 'Abrir bloco de notas';
+      }
+    }
+
+    function syncNotepadUI() {
+      const textarea = document.getElementById('notepad-text');
+      const badge = document.getElementById('badge-has-notepad');
+
+      if (textarea && document.activeElement !== textarea) {
+        textarea.value = notepadText || '';
+        if (textarea.offsetParent !== null) {
+          autoResizeTextarea(textarea);
+        }
+      }
+
+      const trimmed = (notepadText || '').trim();
+      if (badge) {
+        if (trimmed.length > 0) badge.classList.remove('hidden');
+        else badge.classList.add('hidden');
+      }
+    }
+
+    function autoSaveNotepad() {
+      const textarea = document.getElementById('notepad-text');
+      if (textarea) autoResizeTextarea(textarea);
+      notepadText = textarea ? textarea.value : '';
+      localStorage.setItem(LOCAL_NOTEPAD_KEY, notepadText);
+      syncNotepadUI();
+      persistPatientsToCloud(false);
+    }
+
+    function autoResizeTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = el.scrollHeight + 'px';
+    }
+
+    function autoResizeAllVisibleTextareas() {
+      document.querySelectorAll('textarea').forEach(el => {
+        if (el.offsetParent !== null) {
+          autoResizeTextarea(el);
+        }
+      });
+    }
+
+    function unlockAndStartApp() {
+      const loginScreen = document.getElementById('login-screen');
+      if (loginScreen) loginScreen.classList.add('hidden');
+      loadLocalPatientsFallback();
+      renderApp();
+
+      if (isConfigured && auth) {
+        onAuthStateChanged(auth, (user) => {
+          if (user) {
+            currentUser = user;
+            const cfgEmail = document.getElementById('config-user-email');
+            if (cfgEmail) cfgEmail.innerText = 'Firebase Conectado';
+            subscribeToSharedWard();
+          } else {
+            signInAnonymously(auth).catch((err) => {
+              console.error("Erro na autenticação anônima:", err);
+              setSyncStatus('local');
+            });
+          }
+        });
+      } else {
+        setSyncStatus('local');
+      }
+    }
+
+    function handlePinLogin(e) {
+      if (e) e.preventDefault();
+      const input = document.getElementById('login-password');
+      const errorBox = document.getElementById('login-error');
+      const val = (input.value || '').trim();
+
+      if (val === ACCESS_PIN) {
+        errorBox.classList.add('hidden');
+        input.value = '';
+        sessionStorage.setItem(UNLOCK_STORAGE_KEY, 'true');
+        unlockAndStartApp();
+      } else {
+        errorBox.classList.remove('hidden');
+        input.value = '';
+        input.focus();
+      }
+    }
+
+    function logoutCloud() {
+      sessionStorage.removeItem(UNLOCK_STORAGE_KEY);
+      if (unsubscribeSnapshot) {
+        unsubscribeSnapshot();
+        unsubscribeSnapshot = null;
+      }
+      document.getElementById('login-screen').classList.remove('hidden');
+      showToast("Tela bloqueada.");
+    }
+
+    function togglePasswordVisibility(id) {
+      const input = document.getElementById(id);
+      if (input) {
+        input.type = input.type === 'password' ? 'text' : 'password';
+      }
+    }
+
+    function subscribeToSharedWard() {
+      if (unsubscribeSnapshot) unsubscribeSnapshot();
+      const wardDocRef = doc(db, 'enfermaria_wards', `ward_${ACCESS_PIN}`);
+
+      unsubscribeSnapshot = onSnapshot(wardDocRef, (docSnap) => {
+        if (docSnap.exists()) {
+          const data = docSnap.data();
+          patients = Array.isArray(data.patients) ? data.patients : [];
+          usefulLinksText = typeof data.usefulLinks === 'string' ? data.usefulLinks : (localStorage.getItem(LOCAL_LINKS_KEY) || '');
+          notepadText = typeof data.notepad === 'string' ? data.notepad : (localStorage.getItem(LOCAL_NOTEPAD_KEY) || '');
+          localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(patients));
+          localStorage.setItem(LOCAL_LINKS_KEY, usefulLinksText);
+          localStorage.setItem(LOCAL_NOTEPAD_KEY, notepadText);
+          syncUsefulLinksUI();
+          syncNotepadUI();
+        } else {
+          loadLocalPatientsFallback();
+        }
+        setSyncStatus('synced');
+        renderApp();
+
+        if (currentPatientId) {
+          const p = patients.find(item => item.id === currentPatientId);
+          if (p) {
+            renderRoundTodos(p);
+          }
+        }
+      }, (error) => {
+        console.error("Erro ao sincronizar:", error);
+        loadLocalPatientsFallback();
+        setSyncStatus('error');
+        renderApp();
+      });
+    }
+
+    function persistPatientsToCloud(immediate = false) {
+      localStorage.setItem(LOCAL_BACKUP_KEY, JSON.stringify(patients));
+      localStorage.setItem(LOCAL_LINKS_KEY, usefulLinksText);
+      localStorage.setItem(LOCAL_NOTEPAD_KEY, notepadText);
+
+      if (!isConfigured || !currentUser || !db) {
+        setSyncStatus('local');
+        return;
+      }
+
+      setSyncStatus('saving');
+
+      const executeWrite = async () => {
+        try {
+          const wardDocRef = doc(db, 'enfermaria_wards', `ward_${ACCESS_PIN}`);
+          await setDoc(wardDocRef, {
+            patients: patients,
+            usefulLinks: usefulLinksText,
+            notepad: notepadText,
+            updatedAt: new Date().toISOString()
+          });
+          setSyncStatus('synced');
+        } catch (err) {
+          console.error("Erro ao salvar na nuvem:", err);
+          setSyncStatus('error');
+        }
+      };
+
+      clearTimeout(saveDebounceTimer);
+      if (immediate) {
+        executeWrite();
+      } else {
+        saveDebounceTimer = setTimeout(executeWrite, 600);
+      }
+    }
+
+    function saveData() {
+      persistPatientsToCloud(true);
+      renderApp();
+    }
+
+    // ================= NAVEGAÇÃO & STATS =================
+    function switchMainTab(tab) {
+      currentMainTab = tab;
+      const cards = {
+        'active': document.getElementById('nav-card-active'),
+        'daily-todos': document.getElementById('nav-card-daily-todos'),
+        'discharged': document.getElementById('nav-card-discharged')
+      };
+
+      Object.keys(cards).forEach(key => {
+        if (!cards[key]) return;
+        if (key === tab) {
+          cards[key].classList.remove('border-slate-200');
+          if (key === 'active') cards[key].classList.add('border-blue-600');
+          if (key === 'daily-todos') cards[key].classList.add('border-amber-500');
+          if (key === 'discharged') cards[key].classList.add('border-emerald-600');
+        } else {
+          cards[key].classList.remove('border-blue-600', 'border-amber-500', 'border-emerald-600');
+          cards[key].classList.add('border-slate-200');
+        }
+      });
+
+      renderApp();
+    }
+
+    function handleSearch() {
+      renderApp();
+    }
+
+    function updateStats() {
+      const activePatients = patients.filter(p => !p.discharged);
+      const dischargedPatients = patients.filter(p => p.discharged);
+      let openDailyTodos = 0;
+
+      activePatients.forEach(p => {
+        if (Array.isArray(p.todos)) {
+          openDailyTodos += p.todos.filter(t => t.category === 'daily' && !t.done).length;
+        }
+      });
+
+      document.getElementById('stat-active').innerText = activePatients.length;
+      document.getElementById('stat-todos').innerText = openDailyTodos;
+      document.getElementById('stat-discharged').innerText = dischargedPatients.length;
+    }
+
+    function renderApp() {
+      updateStats();
+      const query = (document.getElementById('search-input')?.value || '').toLowerCase().trim();
+      const gridEl = document.getElementById('patients-grid');
+      const dailyContainer = document.getElementById('daily-todos-container');
+      const emptyEl = document.getElementById('empty-state');
+
+      if (currentMainTab === 'daily-todos') {
+        gridEl.classList.add('hidden');
+        renderGlobalDailyTodos(query, dailyContainer, emptyEl);
+        return;
+      }
+
+      dailyContainer.classList.add('hidden');
+      gridEl.classList.remove('hidden');
+
+      const isDischargedTab = currentMainTab === 'discharged';
+      let filtered = patients.filter(p => Boolean(p.discharged) === isDischargedTab);
+
+      if (query) {
+        filtered = filtered.filter(p => {
+          const bedMatch = (p.bed || '').toLowerCase().includes(query);
+          const nameMatch = (p.name || '').toLowerCase().includes(query);
+          const diagMatch = (p.diagnosis || '').toLowerCase().includes(query);
+          const todoMatch = (p.todos || []).some(t => (t.text || '').toLowerCase().includes(query));
+          return bedMatch || nameMatch || diagMatch || todoMatch;
+        });
+      }
+
+      filtered.sort((a, b) => {
+        return String(a.bed || '').localeCompare(String(b.bed || ''), 'pt-BR', { numeric: true, sensitivity: 'base' });
+      });
+
+      if (filtered.length === 0) {
+        gridEl.innerHTML = '';
+        emptyEl.classList.remove('hidden');
+        document.getElementById('empty-title').innerText = isDischargedTab
+          ? 'Nenhuma alta registrada'
+          : 'Nenhum leito ocupado encontrado';
+        document.getElementById('empty-desc').innerText = isDischargedTab
+          ? 'Os pacientes que receberem alta aparecerão aqui para consulta.'
+          : 'Clique em "Novo Paciente / Leito" para cadastrar.';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      gridEl.innerHTML = filtered.map(p => {
+        return `
+          <div onclick="openRoundModal('${p.id}')"
+               class="bg-white rounded-2xl border border-slate-200 hover:border-blue-400 p-3.5 shadow-sm hover:shadow-md transition cursor-pointer flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="px-2.5 py-1.5 rounded-xl bg-blue-600 text-white font-extrabold text-xs shrink-0">
+                Leito ${escapeHtml(p.bed)}
+              </span>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="font-bold text-slate-900 text-sm truncate">${escapeHtml(p.name)}</h3>
+                  ${p.discharged ? '<span class="text-[10px] font-bold bg-emerald-100 text-emerald-700 px-1.5 py-0.5 rounded-full shrink-0">Alta</span>' : ''}
+                </div>
+                <div class="flex items-center gap-2 text-[11px] text-slate-500 font-medium mt-0.5 truncate">
+                  <span>${escapeHtml(formatAgeDisplay(p.age))}</span>
+                  ${p.rghc ? `<span>• RGHC: <strong class="text-slate-700">${escapeHtml(p.rghc)}</strong></span>` : ''}
+                </div>
+              </div>
+            </div>
+            <i data-lucide="chevron-right" class="w-4 h-4 text-slate-400 shrink-0"></i>
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderGlobalDailyTodos(query, container, emptyEl) {
+      const activePatients = patients
+        .filter(p => !p.discharged)
+        .sort((a, b) => String(a.bed || '').localeCompare(String(b.bed || ''), 'pt-BR', { numeric: true, sensitivity: 'base' }));
+
+      const groups = [];
+      activePatients.forEach(p => {
+        let dailyTodos = (p.todos || []).filter(t => t.category === 'daily');
+        if (query) {
+          dailyTodos = dailyTodos.filter(t =>
+            (t.text || '').toLowerCase().includes(query) ||
+            (p.name || '').toLowerCase().includes(query) ||
+            (p.bed || '').toLowerCase().includes(query)
+          );
+        }
+        if (dailyTodos.length > 0) {
+          groups.push({ patient: p, todos: dailyTodos });
+        }
+      });
+
+      if (groups.length === 0) {
+        container.classList.add('hidden');
+        emptyEl.classList.remove('hidden');
+        document.getElementById('empty-title').innerText = 'Nenhuma pendência diária registrada';
+        document.getElementById('empty-desc').innerText = 'As pendências diárias adicionadas nos leitos aparecerão agrupadas aqui.';
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      container.classList.remove('hidden');
+
+      container.innerHTML = groups.map(g => `
+        <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-col justify-between space-y-3">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5 gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-extrabold text-xs shrink-0">
+                  Leito ${escapeHtml(g.patient.bed)}
+                </span>
+                <div class="min-w-0">
+                  <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(g.patient.name)}</h3>
+                  <p class="text-[11px] text-slate-500 truncate">${escapeHtml(g.patient.diagnosis || '')}</p>
+                </div>
+              </div>
+              <button onclick="openRoundModal('${g.patient.id}')" class="px-2.5 py-1 text-xs font-semibold text-blue-600 bg-blue-50 hover:bg-blue-100 rounded-lg transition shrink-0">
+                Abrir
+              </button>
+            </div>
+            <ul class="space-y-1.5">
+              ${g.todos.map(t => `
+                <li class="flex items-start justify-between gap-2 p-2 rounded-xl bg-slate-50 border border-slate-100 overflow-hidden">
+                  <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                    <input type="checkbox" ${t.done ? 'checked' : ''} onchange="toggleGlobalDailyTodo('${g.patient.id}', '${t.id}')"
+                           class="w-4 h-4 mt-0.5 rounded text-amber-500 focus:ring-amber-500 shrink-0">
+                    <span class="text-xs font-medium break-words [overflow-wrap:anywhere] flex-1 min-w-0 ${t.done ? 'line-through text-slate-400' : 'text-slate-800'}">
+                      ${escapeHtml(t.text)}
+                    </span>
+                  </label>
+                </li>
+              `).join('')}
+            </ul>
+          </div>
+        </div>
+      `).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function toggleGlobalDailyTodo(patientId, todoId) {
+      const patient = patients.find(p => p.id === patientId);
+      if (!patient || !Array.isArray(patient.todos)) return;
+      const todo = patient.todos.find(t => t.id === todoId);
+      if (todo) {
+        todo.done = !todo.done;
+        saveData();
+      }
+    }
+
+    // ================= CADASTRO / EDIÇÃO BÁSICA DE PACIENTE =================
+    function openPatientModal(patientToEdit = null) {
+      const modal = document.getElementById('patient-modal');
+      document.getElementById('patient-form').reset();
+      document.getElementById('edit-patient-id').value = patientToEdit ? patientToEdit.id : '';
+      document.getElementById('patient-modal-title').innerText = patientToEdit ? 'Editar Dados do Paciente' : 'Novo Paciente / Leito';
+
+      if (patientToEdit) {
+        document.getElementById('p-bed').value = patientToEdit.bed || '';
+        document.getElementById('p-name').value = patientToEdit.name || '';
+        document.getElementById('p-rghc').value = patientToEdit.rghc || '';
+        document.getElementById('p-age').value = patientToEdit.age || '';
+        document.getElementById('p-weight').value = patientToEdit.weight || '';
+        document.getElementById('p-admission').value = formatAdmissionInputDisplay(patientToEdit.admissionDate);
+        document.getElementById('p-diagnosis').value = patientToEdit.diagnosis || '';
+        document.getElementById('p-comorbidities').value = patientToEdit.comorbidities || '';
+        document.getElementById('p-allergies').value = patientToEdit.allergies || '';
+      } else {
+        document.getElementById('p-admission').value = getTodayDDMMAA();
+      }
+
+      modal.classList.remove('hidden');
+      setTimeout(autoResizeAllVisibleTextareas, 10);
+    }
+
+    function closePatientModal() {
+      document.getElementById('patient-modal').classList.add('hidden');
+    }
+
+    function savePatientBasicInfo(e) {
+      e.preventDefault();
+      const id = document.getElementById('edit-patient-id').value;
+      const bed = document.getElementById('p-bed').value.trim();
+      const name = document.getElementById('p-name').value.trim();
+      const rghc = document.getElementById('p-rghc').value.trim();
+      const rawAge = document.getElementById('p-age').value.trim();
+      const age = /^\d+$/.test(rawAge) ? `${rawAge}a` : rawAge;
+      const weight = document.getElementById('p-weight').value.trim();
+      const rawAdmission = document.getElementById('p-admission').value.trim();
+      const parsedAdm = parseAdmissionDate(rawAdmission);
+      const admissionDate = parsedAdm ? formatDateDDMMAA(parsedAdm) : rawAdmission;
+      const diagnosis = document.getElementById('p-diagnosis').value.trim();
+      const comorbidities = document.getElementById('p-comorbidities').value.trim();
+      const allergies = document.getElementById('p-allergies').value.trim();
+
+      if (id) {
+        const patient = patients.find(p => p.id === id);
+        if (patient) {
+          patient.bed = bed;
+          patient.name = name;
+          patient.rghc = rghc;
+          patient.age = age;
+          patient.weight = weight;
+          patient.admissionDate = admissionDate;
+          patient.diagnosis = diagnosis;
+          patient.comorbidities = comorbidities;
+          patient.allergies = allergies;
+        }
+        saveData();
+        closePatientModal();
+        if (currentPatientId === id) {
+          openRoundModal(id);
+        }
+        showToast("Dados atualizados!");
+      } else {
+        const newPatient = {
+          id: 'pat_' + Date.now(),
+          bed,
+          name,
+          rghc,
+          age,
+          weight,
+          admissionDate,
+          diagnosis,
+          comorbidities,
+          allergies,
+          discharged: false,
+          todos: [],
+          controles: '',
+          labsDiarios: '',
+          activeSystems: [],
+          systems: {}
+        };
+        patients.push(newPatient);
+        saveData();
+        closePatientModal();
+        showToast("Paciente adicionado!");
+      }
+    }
+
+    function openEditPatientModalFromRound() {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (patient) openPatientModal(patient);
+    }
+
+    // ================= MODAL DE ROUND / PRONTUÁRIO =================
+    function openRoundModal(patientId) {
+      const patient = patients.find(p => p.id === patientId);
+      if (!patient) return;
+      currentPatientId = patientId;
+      showCustomSystemForm = false;
+      editingAtbState = null;
+
+      document.getElementById('round-bed').innerText = patient.bed || '-';
+      document.getElementById('round-name').innerText = patient.name || '-';
+
+      const rghcEl = document.getElementById('round-rghc');
+      if (patient.rghc) {
+        rghcEl.innerText = `RGHC: ${patient.rghc}`;
+        rghcEl.classList.remove('hidden');
+      } else {
+        rghcEl.classList.add('hidden');
+      }
+
+      document.getElementById('round-age').innerText = formatAgeDisplay(patient.age);
+
+      const weightEl = document.getElementById('round-weight');
+      if (patient.weight) {
+        weightEl.innerText = `Peso: ${patient.weight}`;
+        weightEl.classList.remove('hidden');
+      } else {
+        weightEl.classList.add('hidden');
+      }
+
+      const dihEl = document.getElementById('round-dih');
+      const dihStr = calculateDIH(patient.admissionDate);
+      if (dihStr) {
+        dihEl.innerText = dihStr;
+        dihEl.classList.remove('hidden');
+      } else {
+        dihEl.classList.add('hidden');
+      }
+
+      const statusBadge = document.getElementById('round-status-badge');
+      const dischargeBtn = document.getElementById('btn-toggle-discharge');
+      if (patient.discharged) {
+        statusBadge.classList.remove('hidden');
+        dischargeBtn.innerHTML = `<i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reinternar`;
+      } else {
+        statusBadge.classList.add('hidden');
+        dischargeBtn.innerHTML = `<i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Dar Alta`;
+      }
+
+      document.getElementById('round-diagnosis').innerText = patient.diagnosis || 'Sem diagnóstico informado';
+      document.getElementById('round-comorbidities').innerText = patient.comorbidities || 'Nenhuma registrada';
+      document.getElementById('round-allergies').innerText = patient.allergies || 'Nega alergias conhecidas';
+
+      const controlesEl = document.getElementById('patient-controles-text');
+      const labsEl = document.getElementById('patient-labs-text');
+      if (controlesEl) controlesEl.value = patient.controles || '';
+      if (labsEl) labsEl.value = patient.labsDiarios || '';
+
+      document.getElementById('panel-controles').classList.add('hidden');
+      document.getElementById('chevron-controles').classList.remove('rotate-180');
+      document.getElementById('panel-labs').classList.add('hidden');
+      document.getElementById('chevron-labs').classList.remove('rotate-180');
+      updateClinicalBadges(patient.controles, patient.labsDiarios);
+      renderLabsEvolutionChart();
+      renderControlesEvolutionChart();
+
+      renderRoundTodos(patient);
+      renderSystemsUI(patient);
+
+      document.getElementById('round-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeRoundModal() {
+      document.getElementById('round-modal').classList.add('hidden');
+      currentPatientId = null;
+      renderApp();
+    }
+
+    function toggleDischargeStatus() {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      patient.discharged = !patient.discharged;
+      saveData();
+      openRoundModal(currentPatientId);
+      showToast(patient.discharged ? "Alta registrada!" : "Paciente reinternado!");
+    }
+
+    function deleteCurrentPatientPermanently() {
+      if (!currentPatientId) return;
+      patients = patients.filter(p => p.id !== currentPatientId);
+      saveData();
+      closeRoundModal();
+      showToast("Paciente removido.");
+    }
+
+    // ================= CONTROLES & LABS RETRÁTEIS + GRÁFICOS EVOLUTIVOS =================
+    let labsChartInstance = null;
+    let controlesChartInstance = null;
+    let selectedLabMetric = 'Hb';
+    let selectedControleMetric = 'FC';
+
+    function parseBrazilianNumber(str) {
+      if (!str) return NaN;
+      const cleaned = String(str)
+        .replace(/^[<>≤≥~≈\s]+/, '')
+        .replace(/ml$/i, '')
+        .replace(',', '.')
+        .trim();
+      const val = parseFloat(cleaned);
+      return isNaN(val) ? NaN : val;
+    }
+
+    function parseDateToTimestamp(dateStr) {
+      const dt = parseAdmissionDate(dateStr);
+      return dt ? dt.getTime() : 0;
+    }
+
+    function splitMultiDayEntries(rawText) {
+      if (!rawText) return [];
+      const normalized = String(rawText)
+        .replace(/\r\n/g, '\n')
+        .replace(/\s+(?=\(\d{1,2}\/\d{1,2}\/\d{2,4}\))/g, '\n');
+
+      return normalized
+        .split('\n')
+        .map(line => line.trim())
+        .filter(Boolean)
+        .map(line => {
+          if (!/^\(\d{1,2}\/\d{1,2}\/\d{2,4}\)/.test(line)) {
+            return `(${getTodayDDMMAA()}) ${line}`;
+          }
+          return line;
+        });
+    }
+
+    function parseLabsHistory(rawText) {
+      if (!rawText) return { metrics: [], byMetric: {} };
+      const lines = splitMultiDayEntries(rawText);
+      const byMetric = {};
+      const metricOrder = [];
+
+      lines.forEach(line => {
+        const dateMatch = line.match(/^\((\d{1,2}\/\d{1,2}\/\d{2,4})\)\s*(.+)$/);
+        if (!dateMatch) return;
+
+        const dateLabel = dateMatch[1];
+        const rest = dateMatch[2];
+        if (/^U1\s*:/i.test(rest)) return;
+
+        const segments = rest.split('|');
+        segments.forEach(seg => {
+          let s = seg.trim();
+          if (!s) return;
+          s = s.replace(/^Gaso\s*(?:ven|art)?\s*:\s*/i, '').trim();
+
+          const m = s.match(/^([A-Za-zÀ-ÿ0-9\/]+(?:\s+[A-Za-zÀ-ÿ0-9\/]+)?)\s+([<>≤≥]?\s*-?\d+(?:[.,]\d+)?)$/);
+          if (m) {
+            const key = m[1].trim();
+            const val = parseBrazilianNumber(m[2]);
+            if (!isNaN(val)) {
+              if (!byMetric[key]) {
+                byMetric[key] = [];
+                metricOrder.push(key);
+              }
+              const existingIdx = byMetric[key].findIndex(item => item.date === dateLabel);
+              if (existingIdx >= 0) {
+                byMetric[key][existingIdx].value = val;
+              } else {
+                byMetric[key].push({ date: dateLabel, value: val, ts: parseDateToTimestamp(dateLabel) });
+              }
+            }
+          }
+        });
+      });
+
+      Object.keys(byMetric).forEach(k => {
+        byMetric[k].sort((a, b) => a.ts - b.ts);
+      });
+
+      return { metrics: metricOrder, byMetric };
+    }
+
+    function parseControlesHistory(rawText) {
+      if (!rawText) return { metrics: [], byMetric: {} };
+      const lines = splitMultiDayEntries(rawText);
+      const byMetric = {};
+      const metricOrder = [];
+
+      lines.forEach(line => {
+        const dateMatch = line.match(/^\((\d{1,2}\/\d{1,2}\/\d{2,4})\)\s*(.+)$/);
+        if (!dateMatch) return;
+
+        const dateLabel = dateMatch[1];
+        const rest = dateMatch[2];
+        const segments = rest.split('|');
+
+        segments.forEach(seg => {
+          const s = seg.trim();
+          if (!s) return;
+
+          const rangeMatch = s.match(/^([A-Za-zÀ-ÿ0-9\s]+?)\s+(-?\d+(?:[.,]\d+)?)\s*-\s*(-?\d+(?:[.,]\d+)?)(?:\s*[a-zA-Z%°]+)?$/);
+          if (rangeMatch) {
+            const key = rangeMatch[1].trim();
+            const minVal = parseBrazilianNumber(rangeMatch[2]);
+            const maxVal = parseBrazilianNumber(rangeMatch[3]);
+            if (!isNaN(minVal) && !isNaN(maxVal)) {
+              if (!byMetric[key]) {
+                byMetric[key] = [];
+                metricOrder.push(key);
+              }
+              const entry = {
+                date: dateLabel,
+                isRange: true,
+                min: Math.min(minVal, maxVal),
+                max: Math.max(minVal, maxVal),
+                mid: Number(((minVal + maxVal) / 2).toFixed(2)),
+                ts: parseDateToTimestamp(dateLabel)
+              };
+              const idx = byMetric[key].findIndex(item => item.date === dateLabel);
+              if (idx >= 0) byMetric[key][idx] = entry;
+              else byMetric[key].push(entry);
+            }
+            return;
+          }
+
+          const singleMatch = s.match(/^([A-Za-zÀ-ÿ0-9\s]+?)\s+(-?\d+(?:[.,]\d+)?)(?:\s*[a-zA-Z%°]+)?$/);
+          if (singleMatch) {
+            const key = singleMatch[1].trim();
+            const val = parseBrazilianNumber(singleMatch[2]);
+            if (!isNaN(val)) {
+              if (!byMetric[key]) {
+                byMetric[key] = [];
+                metricOrder.push(key);
+              }
+              const entry = {
+                date: dateLabel,
+                isRange: false,
+                value: val,
+                ts: parseDateToTimestamp(dateLabel)
+              };
+              const idx = byMetric[key].findIndex(item => item.date === dateLabel);
+              if (idx >= 0) byMetric[key][idx] = entry;
+              else byMetric[key].push(entry);
+            }
+          }
+        });
+      });
+
+      Object.keys(byMetric).forEach(k => {
+        byMetric[k].sort((a, b) => a.ts - b.ts);
+      });
+
+      return { metrics: metricOrder, byMetric };
+    }
+
+    function addDailyLogEntry(type) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const inputEl = document.getElementById(`new-${type}-entry`);
+      const textareaEl = document.getElementById(`patient-${type}-text`);
+      if (!inputEl || !textareaEl) return;
+
+      const rawInput = (inputEl.value || '').trim();
+      if (!rawInput) return;
+
+      const newEntries = splitMultiDayEntries(rawInput);
+      if (newEntries.length === 0) return;
+
+      const currentVal = (textareaEl.value || '').trim();
+      textareaEl.value = currentVal ? `${currentVal}\n${newEntries.join('\n')}` : newEntries.join('\n');
+      inputEl.value = '';
+      autoResizeTextarea(inputEl);
+
+      autoSaveClinicalPanels();
+      const countMsg = newEntries.length > 1
+        ? `${newEntries.length} dias adicionados!`
+        : (type === 'labs' ? "Exames adicionados ao gráfico!" : "Controles adicionados ao gráfico!");
+      showToast(countMsg);
+    }
+
+    function selectLabChartMetric(metricKey) {
+      selectedLabMetric = metricKey;
+      renderLabsEvolutionChart();
+    }
+
+    function selectControleChartMetric(metricKey) {
+      selectedControleMetric = metricKey;
+      renderControlesEvolutionChart();
+    }
+
+    function renderLabsEvolutionChart() {
+      const wrapper = document.getElementById('labs-chart-wrapper');
+      const pillsEl = document.getElementById('labs-metric-pills');
+      const canvas = document.getElementById('chart-labs-canvas');
+      const textareaEl = document.getElementById('patient-labs-text');
+      if (!wrapper || !pillsEl || !canvas || !textareaEl) return;
+
+      const parsed = parseLabsHistory(textareaEl.value);
+      if (parsed.metrics.length === 0) {
+        wrapper.classList.add('hidden');
+        if (labsChartInstance) {
+          labsChartInstance.destroy();
+          labsChartInstance = null;
+        }
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      if (!parsed.byMetric[selectedLabMetric]) {
+        selectedLabMetric = parsed.metrics[0];
+      }
+
+      pillsEl.innerHTML = parsed.metrics.map(m => {
+        const active = m === selectedLabMetric;
+        return `
+          <button type="button" onclick="selectLabChartMetric('${escapeHtml(m)}')"
+                  class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition ${
+                    active
+                      ? 'bg-blue-600 text-white shadow-xs'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:border-blue-400 hover:text-blue-600'
+                  }">
+            ${escapeHtml(m)}
+          </button>
+        `;
+      }).join('');
+
+      const series = parsed.byMetric[selectedLabMetric] || [];
+      const labels = series.map(s => s.date);
+      const dataPoints = series.map(s => s.value);
+
+      if (labsChartInstance) {
+        labsChartInstance.destroy();
+      }
+
+      if (typeof Chart === 'undefined') return;
+
+      const ctx = canvas.getContext('2d');
+      const gradient = ctx.createLinearGradient(0, 0, 0, 210);
+      gradient.addColorStop(0, 'rgba(13, 110, 253, 0.14)');
+      gradient.addColorStop(1, 'rgba(13, 110, 253, 0.0)');
+
+      labsChartInstance = new Chart(ctx, {
+        type: 'line',
+        data: {
+          labels,
+          datasets: [{
+            label: selectedLabMetric,
+            data: dataPoints,
+            borderColor: '#0d6efd',
+            backgroundColor: gradient,
+            borderWidth: 2.5,
+            tension: 0.35,
+            fill: true,
+            pointRadius: 5,
+            pointHoverRadius: 7,
+            pointBackgroundColor: '#0d6efd',
+            pointBorderColor: '#0d6efd'
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: {
+            mode: 'index',
+            intersect: false
+          },
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#ffffff',
+              titleColor: '#0f172a',
+              bodyColor: '#334155',
+              borderColor: '#cbd5e1',
+              borderWidth: 1,
+              padding: 10,
+              displayColors: true,
+              callbacks: {
+                label: (context) => {
+                  const valStr = String(context.parsed.y).replace('.', ',');
+                  return ` ${selectedLabMetric}: ${valStr}`;
+                }
+              }
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: '#e2e8f0' },
+              ticks: { color: '#64748b', font: { size: 11, family: 'Inter' } }
+            },
+            y: {
+              grid: { color: '#e2e8f0' },
+              ticks: {
+                color: '#64748b',
+                font: { size: 11, family: 'Inter' },
+                callback: (val) => String(Number(val.toFixed(2))).replace('.', ',')
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function renderControlesEvolutionChart() {
+      const wrapper = document.getElementById('controles-chart-wrapper');
+      const pillsEl = document.getElementById('controles-metric-pills');
+      const canvas = document.getElementById('chart-controles-canvas');
+      const textareaEl = document.getElementById('patient-controles-text');
+      if (!wrapper || !pillsEl || !canvas || !textareaEl) return;
+
+      const parsed = parseControlesHistory(textareaEl.value);
+      if (parsed.metrics.length === 0) {
+        wrapper.classList.add('hidden');
+        if (controlesChartInstance) {
+          controlesChartInstance.destroy();
+          controlesChartInstance = null;
+        }
+        return;
+      }
+
+      wrapper.classList.remove('hidden');
+      if (!parsed.byMetric[selectedControleMetric]) {
+        selectedControleMetric = parsed.metrics[0];
+      }
+
+      pillsEl.innerHTML = parsed.metrics.map(m => {
+        const active = m === selectedControleMetric;
+        return `
+          <button type="button" onclick="selectControleChartMetric('${escapeHtml(m)}')"
+                  class="px-2 py-0.5 rounded-lg text-[11px] font-bold transition ${
+                    active
+                      ? 'bg-rose-600 text-white shadow-xs'
+                      : 'bg-white text-slate-600 border border-slate-200 hover:border-rose-400 hover:text-rose-600'
+                  }">
+            ${escapeHtml(m)}
+          </button>
+        `;
+      }).join('');
+
+      const series = parsed.byMetric[selectedControleMetric] || [];
+      const labels = series.map(s => s.date);
+      const isRangeSeries = series.some(s => s.isRange);
+
+      if (controlesChartInstance) {
+        controlesChartInstance.destroy();
+      }
+
+      if (typeof Chart === 'undefined') return;
+
+      const ctx = canvas.getContext('2d');
+
+      if (isRangeSeries) {
+        const rangeBars = series.map(s => s.isRange ? [s.min, s.max] : [s.value, s.value]);
+        const trendLine = series.map(s => s.isRange ? s.mid : s.value);
+
+        const allMins = series.map(s => s.isRange ? s.min : s.value);
+        const allMaxs = series.map(s => s.isRange ? s.max : s.value);
+        const globalMin = Math.min(...allMins);
+        const globalMax = Math.max(...allMaxs);
+        const span = Math.max(globalMax - globalMin, 1);
+        const pad = span * 0.18;
+        const suggestedMin = globalMin >= 0 ? Math.max(0, globalMin - pad) : globalMin - pad;
+        const suggestedMax = globalMax + pad;
+
+        controlesChartInstance = new Chart(ctx, {
+          data: {
+            labels,
+            datasets: [
+              {
+                type: 'line',
+                label: `${selectedControleMetric} (Média)`,
+                data: trendLine,
+                borderColor: '#be123c',
+                backgroundColor: '#be123c',
+                borderWidth: 2,
+                tension: 0.3,
+                pointRadius: 4,
+                pointHoverRadius: 6,
+                order: 1
+              },
+              {
+                type: 'bar',
+                label: `${selectedControleMetric} (Intervalo)`,
+                data: rangeBars,
+                backgroundColor: 'rgba(244, 63, 94, 0.25)',
+                borderColor: '#e11d48',
+                borderWidth: 1.5,
+                borderRadius: 6,
+                borderSkipped: false,
+                barThickness: 24,
+                maxBarThickness: 28,
+                order: 2
+              }
+            ]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#ffffff',
+                titleColor: '#0f172a',
+                bodyColor: '#334155',
+                borderColor: '#cbd5e1',
+                borderWidth: 1,
+                padding: 10,
+                filter: (item) => item.datasetIndex === 1,
+                callbacks: {
+                  label: (context) => {
+                    const entry = series[context.dataIndex];
+                    if (!entry) return '';
+                    if (entry.isRange) {
+                      const minS = String(entry.min).replace('.', ',');
+                      const maxS = String(entry.max).replace('.', ',');
+                      return ` ${selectedControleMetric}: ${minS} – ${maxS}`;
+                    }
+                    return ` ${selectedControleMetric}: ${String(entry.value).replace('.', ',')}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: '#e2e8f0' },
+                ticks: { color: '#64748b', font: { size: 11, family: 'Inter' } }
+              },
+              y: {
+                beginAtZero: false,
+                suggestedMin: suggestedMin,
+                suggestedMax: suggestedMax,
+                grid: { color: '#e2e8f0' },
+                ticks: {
+                  color: '#64748b',
+                  font: { size: 11, family: 'Inter' },
+                  callback: (val) => String(Number(val.toFixed(1))).replace('.', ',')
+                }
+              }
+            }
+          }
+        });
+      } else {
+        const dataPoints = series.map(s => s.value);
+        const gradient = ctx.createLinearGradient(0, 0, 0, 210);
+        gradient.addColorStop(0, 'rgba(225, 29, 72, 0.14)');
+        gradient.addColorStop(1, 'rgba(225, 29, 72, 0.0)');
+
+        controlesChartInstance = new Chart(ctx, {
+          type: 'line',
+          data: {
+            labels,
+            datasets: [{
+              label: selectedControleMetric,
+              data: dataPoints,
+              borderColor: '#e11d48',
+              backgroundColor: gradient,
+              borderWidth: 2.5,
+              tension: 0.35,
+              fill: true,
+              pointRadius: 5,
+              pointHoverRadius: 7,
+              pointBackgroundColor: '#e11d48',
+              pointBorderColor: '#e11d48'
+            }]
+          },
+          options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            interaction: {
+              mode: 'index',
+              intersect: false
+            },
+            plugins: {
+              legend: { display: false },
+              tooltip: {
+                backgroundColor: '#ffffff',
+                titleColor: '#0f172a',
+                bodyColor: '#334155',
+                borderColor: '#cbd5e1',
+                borderWidth: 1,
+                padding: 10,
+                callbacks: {
+                  label: (context) => {
+                    const valStr = String(context.parsed.y).replace('.', ',');
+                    return ` ${selectedControleMetric}: ${valStr}`;
+                  }
+                }
+              }
+            },
+            scales: {
+              x: {
+                grid: { color: '#e2e8f0' },
+                ticks: { color: '#64748b', font: { size: 11, family: 'Inter' } }
+              },
+              y: {
+                beginAtZero: false,
+                grid: { color: '#e2e8f0' },
+                ticks: {
+                  color: '#64748b',
+                  font: { size: 11, family: 'Inter' },
+                  callback: (val) => String(Number(val.toFixed(1))).replace('.', ',')
+                }
+              }
+            }
+          }
+        });
+      }
+    }
+
+    function toggleCollapsibleSection(type) {
+      const panel = document.getElementById(`panel-${type}`);
+      const chevron = document.getElementById(`chevron-${type}`);
+      if (!panel || !chevron) return;
+
+      const isHidden = panel.classList.contains('hidden');
+      if (isHidden) {
+        panel.classList.remove('hidden');
+        chevron.classList.add('rotate-180');
+        setTimeout(() => {
+          autoResizeTextarea(document.getElementById(`patient-${type}-text`));
+          autoResizeTextarea(document.getElementById(`new-${type}-entry`));
+          if (type === 'labs') renderLabsEvolutionChart();
+          if (type === 'controles') renderControlesEvolutionChart();
+        }, 10);
+      } else {
+        panel.classList.add('hidden');
+        chevron.classList.remove('rotate-180');
+      }
+    }
+
+    function updateClinicalBadges(controlesVal, labsVal) {
+      const bControles = document.getElementById('badge-has-controles');
+      const bLabs = document.getElementById('badge-has-labs');
+      if (bControles) {
+        if ((controlesVal || '').trim().length > 0) bControles.classList.remove('hidden');
+        else bControles.classList.add('hidden');
+      }
+      if (bLabs) {
+        if ((labsVal || '').trim().length > 0) bLabs.classList.remove('hidden');
+        else bLabs.classList.add('hidden');
+      }
+    }
+
+    function autoSaveClinicalPanels() {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const controlesEl = document.getElementById('patient-controles-text');
+      const labsEl = document.getElementById('patient-labs-text');
+      if (controlesEl) autoResizeTextarea(controlesEl);
+      if (labsEl) autoResizeTextarea(labsEl);
+
+      patient.controles = controlesEl ? controlesEl.value : '';
+      patient.labsDiarios = labsEl ? labsEl.value : '';
+
+      updateClinicalBadges(patient.controles, patient.labsDiarios);
+      renderLabsEvolutionChart();
+      renderControlesEvolutionChart();
+      persistPatientsToCloud(false);
+    }
+
+    // ================= PENDÊNCIAS DIÁRIAS & AGUARDA =================
+    function renderRoundTodos(patient) {
+      const todos = Array.isArray(patient.todos) ? patient.todos : [];
+      const dailyList = todos.filter(t => t.category === 'daily');
+      const awaitsList = todos.filter(t => t.category === 'awaits');
+
+      document.getElementById('daily-count-badge').innerText = dailyList.filter(t => !t.done).length;
+      document.getElementById('awaits-count-badge').innerText = awaitsList.filter(t => !t.done).length;
+
+      const dailyUl = document.getElementById('list-todos-daily');
+      const awaitsUl = document.getElementById('list-todos-awaits');
+
+      dailyUl.innerHTML = dailyList.length === 0
+        ? `<li class="text-xs text-slate-400 italic py-2 text-center">Nenhuma pendência diária</li>`
+        : dailyList.map(t => renderTodoItemHTML(t, 'daily')).join('');
+
+      awaitsUl.innerHTML = awaitsList.length === 0
+        ? `<li class="text-xs text-slate-400 italic py-2 text-center">Nenhum item aguardando</li>`
+        : awaitsList.map(t => renderTodoItemHTML(t, 'awaits')).join('');
+
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function renderTodoItemHTML(todo, category) {
+      const moveTarget = category === 'daily' ? 'awaits' : 'daily';
+      const moveTitle = category === 'daily' ? 'Mover para Aguarda' : 'Mover para Pendências Diárias';
+      const moveIcon = category === 'daily' ? 'arrow-right' : 'arrow-left';
+
+      return `
+        <li class="flex items-start justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100 group hover:border-slate-200 transition overflow-hidden">
+          <label class="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+            <input type="checkbox" ${todo.done ? 'checked' : ''} onchange="toggleRoundTodo('${todo.id}')"
+                   class="w-4 h-4 mt-0.5 rounded text-blue-600 focus:ring-blue-600 shrink-0">
+            <span class="text-xs font-medium break-words [overflow-wrap:anywhere] flex-1 min-w-0 ${todo.done ? 'line-through text-slate-400' : 'text-slate-800'}">
+              ${escapeHtml(todo.text)}
+            </span>
+          </label>
+          <div class="flex items-center gap-1 shrink-0">
+            <button type="button" onclick="moveTodoCategory('${todo.id}', '${moveTarget}')" title="${moveTitle}"
+                    class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded-lg transition">
+              <i data-lucide="${moveIcon}" class="w-3.5 h-3.5"></i>
+            </button>
+            <button type="button" onclick="deleteRoundTodo('${todo.id}')" title="Excluir"
+                    class="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded-lg transition">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+        </li>
+      `;
+    }
+
+    function addTodoFromRound(e, category) {
+      e.preventDefault();
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const input = document.getElementById(`input-todo-${category}`);
+      const text = (input.value || '').trim();
+      if (!text) return;
+
+      if (!Array.isArray(patient.todos)) patient.todos = [];
+      patient.todos.push({
+        id: 'todo_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        text,
+        category,
+        done: false
+      });
+
+      input.value = '';
+      renderRoundTodos(patient);
+      saveData();
+    }
+
+    function toggleRoundTodo(todoId) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient || !Array.isArray(patient.todos)) return;
+
+      const todo = patient.todos.find(t => t.id === todoId);
+      if (todo) {
+        todo.done = !todo.done;
+        renderRoundTodos(patient);
+        saveData();
+      }
+    }
+
+    function moveTodoCategory(todoId, newCategory) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient || !Array.isArray(patient.todos)) return;
+
+      const todo = patient.todos.find(t => t.id === todoId);
+      if (todo) {
+        todo.category = newCategory;
+        renderRoundTodos(patient);
+        saveData();
+      }
+    }
+
+    function deleteRoundTodo(todoId) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient || !Array.isArray(patient.todos)) return;
+
+      patient.todos = patient.todos.filter(t => t.id !== todoId);
+      renderRoundTodos(patient);
+      saveData();
+    }
+
+    // ================= AVALIAÇÃO POR SISTEMAS ORGÂNICOS =================
+    function sortSystemsClinically(activeList) {
+      const orderIds = SYSTEM_PRESETS.map(p => p.id);
+      return [...activeList].sort((a, b) => {
+        const idxA = orderIds.indexOf(a);
+        const idxB = orderIds.indexOf(b);
+        if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+        if (idxA !== -1) return -1;
+        if (idxB !== -1) return 1;
+        return 0;
+      });
+    }
+
+    function getSystemMeta(sysId, patient) {
+      const preset = SYSTEM_PRESETS.find(p => p.id === sysId);
+      if (preset) return preset;
+      const customLabel = (patient.systems && patient.systems[sysId] && patient.systems[sysId].customLabel) || sysId.replace('custom_', '');
+      return { id: sysId, label: customLabel, icon: 'folder-plus', color: 'violet' };
+    }
+
+    function ensureSystemData(patient, sysId) {
+      if (!patient.systems) patient.systems = {};
+      if (!patient.systems[sysId]) {
+        patient.systems[sysId] = {
+          visibleFields: [],
+          meds: '',
+          evolucao: '',
+          exames: '',
+          profilaxiaTev: '',
+          sorologias: '',
+          atbsAtuais: [],
+          atbsPrevios: [],
+          rows: {}
+        };
+      }
+      const sd = patient.systems[sysId];
+      if (!Array.isArray(sd.visibleFields)) sd.visibleFields = [];
+      if (!Array.isArray(sd.atbsAtuais)) sd.atbsAtuais = [];
+      if (!Array.isArray(sd.atbsPrevios)) sd.atbsPrevios = [];
+      if (!sd.rows) sd.rows = {};
+      return sd;
+    }
+
+    function renderSystemsUI(patient) {
+      if (!Array.isArray(patient.activeSystems)) patient.activeSystems = [];
+      patient.activeSystems = sortSystemsClinically(patient.activeSystems);
+
+      const selectorBar = document.getElementById('systems-selector-bar');
+      const container = document.getElementById('active-systems-container');
+      if (!selectorBar || !container) return;
+
+      const presetButtons = SYSTEM_PRESETS.map(sys => {
+        const isActive = patient.activeSystems.includes(sys.id);
+        return `
+          <button type="button" onclick="toggleSystem('${sys.id}')"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1.5 border transition shrink-0 ${
+                    isActive
+                      ? 'bg-blue-600 text-white border-blue-600 shadow-xs'
+                      : 'bg-slate-50 text-slate-700 border-slate-200 hover:border-blue-400 hover:text-blue-600'
+                  }">
+            <i data-lucide="${sys.icon}" class="w-3.5 h-3.5"></i>
+            <span>${escapeHtml(sys.label)}</span>
+          </button>
+        `;
+      }).join('');
+
+      const otherButton = showCustomSystemForm
+        ? `
+          <div class="inline-flex items-center gap-1 bg-slate-100 px-2 py-1 rounded-xl border border-slate-300 shrink-0">
+            <input type="text" id="new-custom-system-name" placeholder="Nome do sistema"
+                   onkeydown="if(event.key==='Enter'){event.preventDefault();addCustomSystem();}"
+                   class="w-32 px-2 py-0.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600">
+            <button type="button" onclick="addCustomSystem()" class="px-2 py-0.5 bg-blue-600 text-white text-xs font-bold rounded-lg">OK</button>
+            <button type="button" onclick="toggleCustomSystemInput(false)" class="text-slate-500 hover:text-slate-700 px-1 text-xs">✕</button>
+          </div>
+        `
+        : `
+          <button type="button" onclick="toggleCustomSystemInput(true)"
+                  class="px-3 py-1.5 rounded-xl text-xs font-bold flex items-center gap-1 border border-dashed border-slate-300 text-slate-600 hover:border-blue-500 hover:text-blue-600 transition shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i> Outros
+          </button>
+        `;
+
+      selectorBar.innerHTML = presetButtons + otherButton;
+
+      if (patient.activeSystems.length === 0) {
+        container.innerHTML = `
+          <div class="col-span-full bg-white rounded-2xl border border-dashed border-slate-300 p-8 text-center text-xs text-slate-500">
+            Clique nos botões acima (<strong>Dispositivos, Neuro, Cardio, Resp, Hemato, Renal/Met, Infecto</strong> ou <strong>Outros</strong>) para adicionar os sistemas que deseja evoluir.
+          </div>
+        `;
+        if (window.lucide) lucide.createIcons();
+        return;
+      }
+
+      container.innerHTML = patient.activeSystems.map(sysId => {
+        const meta = getSystemMeta(sysId, patient);
+        const sd = ensureSystemData(patient, sysId);
+
+        if (sysId === 'dispositivos') {
+          const rowsCount = sd.rows.dispositivos || 2;
+          return `
+            <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2">
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-7 h-7 rounded-lg bg-slate-100 text-slate-700 flex items-center justify-center">
+                    <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(meta.label)}</h4>
+                </div>
+                <div class="flex items-center gap-1">
+                  <button type="button" onclick="insertBullet('sys-${sysId}-dispositivos')" class="text-[11px] font-semibold text-slate-500 hover:text-blue-600 px-2 py-0.5 rounded bg-slate-100">+ Tópico</button>
+                  <button type="button" onclick="changeSystemRows('${sysId}', 'dispositivos', -1)" class="w-6 h-6 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded">-</button>
+                  <button type="button" onclick="changeSystemRows('${sysId}', 'dispositivos', 1)" class="w-6 h-6 text-xs font-bold text-slate-500 hover:bg-slate-100 rounded">+</button>
+                  <button type="button" onclick="toggleSystem('${sysId}')" class="p-1 text-slate-400 hover:text-red-600 rounded" title="Remover sistema">
+                    <i data-lucide="x" class="w-4 h-4"></i>
+                  </button>
+                </div>
+              </div>
+              <textarea id="sys-${sysId}-dispositivos" rows="${rowsCount}"
+                        oninput="autoSaveSystemField('${sysId}', 'dispositivos', this)"
+                        onkeydown="handleBulletKeyDown(event, this)"
+                        placeholder=""
+                        class="w-full p-2.5 text-xs bg-slate-50 border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-blue-600 leading-relaxed">${escapeHtml(sd.dispositivos || '')}</textarea>
+            </div>
+          `;
+        }
+
+        if (sysId === 'infecto') {
+          const allInfectoFields = [
+            { key: 'atbsAtuais', label: 'ATBs Atuais' },
+            { key: 'atbsPrevios', label: 'ATBs Prévios' },
+            { key: 'sorologias', label: 'Sorologias' }
+          ];
+          const hiddenFields = allInfectoFields.filter(f => !sd.visibleFields.includes(f.key));
+          const hasAtuais = sd.visibleFields.includes('atbsAtuais');
+          const hasPrevios = sd.visibleFields.includes('atbsPrevios');
+          const hasSorologias = sd.visibleFields.includes('sorologias');
+
+          return `
+            <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <div class="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                    <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+                  </div>
+                  <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(meta.label)}</h4>
+                  ${hiddenFields.map(f => `
+                    <button type="button" onclick="toggleSystemSubfield('${sysId}', '${f.key}')"
+                            class="px-2 py-0.5 text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg transition">
+                      + ${f.label}
+                    </button>
+                  `).join('')}
+                </div>
+                <button type="button" onclick="toggleSystem('${sysId}')" class="p-1 text-slate-400 hover:text-red-600 rounded" title="Remover sistema">
+                  <i data-lucide="x" class="w-4 h-4"></i>
+                </button>
+              </div>
+
+              ${(hasAtuais || hasPrevios) ? `
+                <div class="grid grid-cols-1 ${hasAtuais && hasPrevios ? 'md:grid-cols-2' : ''} gap-3">
+                  ${hasAtuais ? renderAtbBoxHTML(sysId, 'atbsAtuais', 'ATBs Atuais', sd.atbsAtuais) : ''}
+                  ${hasPrevios ? renderAtbBoxHTML(sysId, 'atbsPrevios', 'ATBs Prévios', sd.atbsPrevios) : ''}
+                </div>
+              ` : ''}
+
+              ${hasSorologias ? renderSubfieldTextareaHTML(sysId, 'sorologias', 'Sorologias', sd.sorologias || '', sd.rows.sorologias || 2, true) : ''}
+            </div>
+          `;
+        }
+
+        // Demais Sistemas (Neuro, Cardio, Resp, Hemato, Renal/Met, Outros)
+        const baseFields = [
+          { key: 'meds', label: 'Medicações' },
+          { key: 'evolucao', label: 'Evolução' },
+          { key: 'exames', label: 'Exames' }
+        ];
+        if (sysId === 'hemato') {
+          baseFields.push({ key: 'profilaxiaTev', label: 'Profilaxia TEV' });
+        }
+
+        const hiddenFields = baseFields.filter(f => !sd.visibleFields.includes(f.key));
+        const hasMeds = sd.visibleFields.includes('meds');
+        const hasEvolucao = sd.visibleFields.includes('evolucao');
+        const hasExames = sd.visibleFields.includes('exames');
+        const hasTev = sysId === 'hemato' && sd.visibleFields.includes('profilaxiaTev');
+
+        return `
+          <div class="col-span-full bg-white rounded-2xl border border-slate-200 p-3 shadow-sm space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
+                <div class="w-7 h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
+                  <i data-lucide="${meta.icon}" class="w-4 h-4"></i>
+                </div>
+                <h4 class="text-xs font-extrabold uppercase tracking-wider text-slate-800">${escapeHtml(meta.label)}</h4>
+                ${hiddenFields.map(f => `
+                  <button type="button" onclick="toggleSystemSubfield('${sysId}', '${f.key}')"
+                          class="px-2 py-0.5 text-[11px] font-bold text-blue-700 bg-blue-50 hover:bg-blue-100 border border-blue-200 rounded-lg transition">
+                    + ${f.label}
+                  </button>
+                `).join('')}
+              </div>
+              <button type="button" onclick="toggleSystem('${sysId}')" class="p-1 text-slate-400 hover:text-red-600 rounded" title="Remover sistema">
+                <i data-lucide="x" class="w-4 h-4"></i>
+              </button>
+            </div>
+
+            ${(hasMeds || hasEvolucao || hasTev) ? `
+              <div class="grid grid-cols-1 ${(hasMeds && hasEvolucao) || hasTev ? 'md:grid-cols-2' : ''} gap-3">
+                ${hasMeds ? renderSubfieldTextareaHTML(sysId, 'meds', 'Medicações', sd.meds || '', sd.rows.meds || 2, false) : ''}
+                ${hasEvolucao ? renderSubfieldTextareaHTML(sysId, 'evolucao', 'Evolução', sd.evolucao || '', sd.rows.evolucao || 2, false) : ''}
+                ${hasTev ? renderSubfieldTextareaHTML(sysId, 'profilaxiaTev', 'Profilaxia TEV', sd.profilaxiaTev || '', sd.rows.profilaxiaTev || 2, false) : ''}
+              </div>
+            ` : ''}
+
+            ${hasExames ? renderSubfieldTextareaHTML(sysId, 'exames', 'Exames', sd.exames || '', sd.rows.exames || 2, true) : ''}
+          </div>
+        `;
+      }).join('');
+
+      if (window.lucide) lucide.createIcons();
+      setTimeout(autoResizeAllVisibleTextareas, 10);
+    }
+
+    function renderSubfieldTextareaHTML(sysId, fieldKey, label, value, rows, fullWidth) {
+      const textareaId = `sys-${sysId}-${fieldKey}`;
+      return `
+        <div class="${fullWidth ? 'col-span-full' : ''} bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 space-y-1.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="text-[11px] font-bold uppercase tracking-wider text-slate-600">${escapeHtml(label)}</span>
+              <button type="button" onclick="insertBullet('${textareaId}')" class="text-[10px] font-semibold text-slate-500 hover:text-blue-600 px-1.5 py-0.5 rounded bg-white border border-slate-200">+ Tópico</button>
+            </div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="changeSystemRows('${sysId}', '${fieldKey}', -1)" class="w-5 h-5 text-[11px] font-bold text-slate-500 hover:bg-white rounded">-</button>
+              <button type="button" onclick="changeSystemRows('${sysId}', '${fieldKey}', 1)" class="w-5 h-5 text-[11px] font-bold text-slate-500 hover:bg-white rounded">+</button>
+              <button type="button" onclick="toggleSystemSubfield('${sysId}', '${fieldKey}')" class="p-0.5 text-slate-400 hover:text-red-600 rounded" title="Ocultar campo">
+                <i data-lucide="x" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+          <textarea id="${textareaId}" rows="${rows}"
+                    oninput="autoSaveSystemField('${sysId}', '${fieldKey}', this)"
+                    onkeydown="handleBulletKeyDown(event, this)"
+                    placeholder=""
+                    class="w-full p-2 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600 leading-relaxed">${escapeHtml(value)}</textarea>
+        </div>
+      `;
+    }
+
+    function renderAtbBoxHTML(sysId, listKey, title, list) {
+      const isCurrent = listKey === 'atbsAtuais';
+      const moveTarget = isCurrent ? 'atbsPrevios' : 'atbsAtuais';
+      const moveIcon = isCurrent ? 'arrow-right' : 'arrow-left';
+      const moveTitle = isCurrent ? 'Transferir para ATBs Prévios' : 'Retornar para ATBs Atuais';
+
+      return `
+        <div class="bg-slate-50/70 border border-slate-200/80 rounded-xl p-2.5 space-y-2">
+          <div class="flex items-center justify-between">
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-800">${escapeHtml(title)}</span>
+            <button type="button" onclick="toggleSystemSubfield('${sysId}', '${listKey}')" class="p-0.5 text-slate-400 hover:text-red-600 rounded" title="Ocultar campo">
+              <i data-lucide="x" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+
+          <form onsubmit="addAtbItem(event, '${sysId}', '${listKey}')" class="flex flex-wrap sm:flex-nowrap gap-1.5">
+            <input type="text" id="input-atb-name-${listKey}" placeholder="Nome e dose" required
+                   class="flex-1 min-w-0 px-2.5 py-1.5 text-xs bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            <input type="text" id="input-atb-start-${listKey}" value="${getTodayDDMMAA()}" placeholder="Início DD/MM/AA" maxlength="10"
+                   class="w-24 px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            ${!isCurrent ? `
+              <input type="text" id="input-atb-end-${listKey}" placeholder="Fim DD/MM/AA" maxlength="10"
+                     class="w-24 px-2 py-1.5 text-xs bg-white border border-slate-200 rounded-lg text-center focus:outline-none focus:ring-2 focus:ring-emerald-600">
+            ` : ''}
+            <button type="submit" class="px-2.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-lg transition shrink-0">
+              + Add
+            </button>
+          </form>
+
+          <ul class="space-y-1.5">
+            ${list.length === 0
+              ? `<li class="text-[11px] text-slate-400 italic text-center py-1">Nenhum antimicrobiano</li>`
+              : list.map(item => {
+                  const isEditing = editingAtbState && editingAtbState.listKey === listKey && editingAtbState.id === item.id;
+                  if (isEditing) {
+                    return `
+                      <li class="p-2 bg-white border border-emerald-300 rounded-lg space-y-1.5">
+                        <input type="text" id="edit-atb-name-${item.id}" value="${escapeHtml(item.name)}"
+                               class="w-full px-2 py-1 text-xs border border-slate-200 rounded focus:outline-none focus:ring-2 focus:ring-emerald-600">
+                        <div class="flex items-center gap-1.5 flex-wrap">
+                          <label class="text-[10px] font-semibold text-slate-500">Início:</label>
+                          <input type="text" id="edit-atb-start-${item.id}" value="${escapeHtml(item.startDate || '')}" placeholder="DD/MM/AA" maxlength="10"
+                                 class="w-20 px-1.5 py-0.5 text-xs border border-slate-200 rounded text-center">
+                          ${!isCurrent ? `
+                            <label class="text-[10px] font-semibold text-slate-500">Fim:</label>
+                            <input type="text" id="edit-atb-end-${item.id}" value="${escapeHtml(item.endDate || '')}" placeholder="DD/MM/AA" maxlength="10"
+                                   class="w-20 px-1.5 py-0.5 text-xs border border-slate-200 rounded text-center">
+                          ` : ''}
+                          <div class="ml-auto flex items-center gap-1">
+                            <button type="button" onclick="saveEditedAtbItem('${sysId}', '${listKey}', '${item.id}')"
+                                    class="px-2 py-0.5 bg-emerald-600 text-white text-[11px] font-bold rounded">Salvar</button>
+                            <button type="button" onclick="cancelEditAtbItem()"
+                                    class="px-2 py-0.5 bg-slate-100 text-slate-600 text-[11px] font-semibold rounded">Cancelar</button>
+                          </div>
+                        </div>
+                      </li>
+                    `;
+                  }
+
+                  const dayBadge = isCurrent ? calculateAtbDay(item.startDate) : '';
+                  return `
+                    <li class="flex items-start justify-between gap-2 p-2 bg-white border border-slate-200 rounded-lg overflow-hidden">
+                      <div class="min-w-0 flex-1">
+                        <p class="text-xs font-semibold text-slate-800 break-words [overflow-wrap:anywhere]">${escapeHtml(item.name)}</p>
+                        <div class="flex items-center gap-1.5 flex-wrap mt-0.5 text-[10px] text-slate-500">
+                          ${item.startDate ? `<span>Início: <strong>${escapeHtml(item.startDate)}</strong></span>` : ''}
+                          ${dayBadge ? `<span class="px-1.5 py-0.2 bg-emerald-100 text-emerald-800 font-bold rounded">${escapeHtml(dayBadge)}</span>` : ''}
+                          ${!isCurrent && item.endDate ? `<span>• Fim: <strong>${escapeHtml(item.endDate)}</strong></span>` : ''}
+                        </div>
+                      </div>
+                      <div class="flex items-center gap-0.5 shrink-0">
+                        <button type="button" onclick="startEditAtbItem('${listKey}', '${item.id}')" title="Editar"
+                                class="p-1 text-slate-400 hover:text-blue-600 hover:bg-blue-50 rounded transition">
+                          <i data-lucide="pencil" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="moveAtbItem('${sysId}', '${listKey}', '${moveTarget}', '${item.id}')" title="${moveTitle}"
+                                class="p-1 text-slate-400 hover:text-emerald-600 hover:bg-emerald-50 rounded transition">
+                          <i data-lucide="${moveIcon}" class="w-3.5 h-3.5"></i>
+                        </button>
+                        <button type="button" onclick="deleteAtbItem('${sysId}', '${listKey}', '${item.id}')" title="Excluir"
+                                class="p-1 text-slate-400 hover:text-red-600 hover:bg-red-50 rounded transition">
+                          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                    </li>
+                  `;
+                }).join('')
+            }
+          </ul>
+        </div>
+      `;
+    }
+
+    function toggleSystem(sysId) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      if (!Array.isArray(patient.activeSystems)) patient.activeSystems = [];
+      const idx = patient.activeSystems.indexOf(sysId);
+      if (idx >= 0) {
+        patient.activeSystems.splice(idx, 1);
+      } else {
+        patient.activeSystems.push(sysId);
+        ensureSystemData(patient, sysId);
+      }
+
+      patient.activeSystems = sortSystemsClinically(patient.activeSystems);
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    function toggleCustomSystemInput(show) {
+      showCustomSystemForm = show;
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (patient) {
+        renderSystemsUI(patient);
+        if (show) {
+          setTimeout(() => document.getElementById('new-custom-system-name')?.focus(), 10);
+        }
+      }
+    }
+
+    function addCustomSystem() {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      const input = document.getElementById('new-custom-system-name');
+      if (!patient || !input) return;
+
+      const label = (input.value || '').trim();
+      if (!label) return;
+
+      const sysId = 'custom_' + Date.now();
+      const sd = ensureSystemData(patient, sysId);
+      sd.customLabel = label;
+
+      if (!Array.isArray(patient.activeSystems)) patient.activeSystems = [];
+      patient.activeSystems.push(sysId);
+      showCustomSystemForm = false;
+
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    function toggleSystemSubfield(sysId, fieldKey) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const sd = ensureSystemData(patient, sysId);
+      const idx = sd.visibleFields.indexOf(fieldKey);
+      if (idx >= 0) {
+        sd.visibleFields.splice(idx, 1);
+      } else {
+        sd.visibleFields.push(fieldKey);
+      }
+
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    function changeSystemRows(sysId, fieldKey, delta) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const sd = ensureSystemData(patient, sysId);
+      const current = sd.rows[fieldKey] || 2;
+      sd.rows[fieldKey] = Math.max(1, Math.min(20, current + delta));
+      renderSystemsUI(patient);
+      persistPatientsToCloud(false);
+    }
+
+    function autoSaveSystemField(sysId, fieldKey, el) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      if (el) autoResizeTextarea(el);
+      const sd = ensureSystemData(patient, sysId);
+      sd[fieldKey] = el ? el.value : '';
+      persistPatientsToCloud(false);
+    }
+
+    // ================= ANTIBIÓTICOS (INFECTO) =================
+    function addAtbItem(e, sysId, listKey) {
+      e.preventDefault();
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const nameInput = document.getElementById(`input-atb-name-${listKey}`);
+      const startInput = document.getElementById(`input-atb-start-${listKey}`);
+      const endInput = document.getElementById(`input-atb-end-${listKey}`);
+
+      const name = (nameInput?.value || '').trim();
+      if (!name) return;
+
+      const startRaw = (startInput?.value || '').trim();
+      const parsedStart = parseAdmissionDate(startRaw);
+      const startDate = parsedStart ? formatDateDDMMAA(parsedStart) : startRaw;
+
+      const endRaw = (endInput?.value || '').trim();
+      const parsedEnd = parseAdmissionDate(endRaw);
+      const endDate = parsedEnd ? formatDateDDMMAA(parsedEnd) : endRaw;
+
+      const sd = ensureSystemData(patient, sysId);
+      sd[listKey].push({
+        id: 'atb_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        startDate,
+        endDate: listKey === 'atbsPrevios' ? endDate : ''
+      });
+
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    function startEditAtbItem(listKey, id) {
+      editingAtbState = { listKey, id };
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (patient) renderSystemsUI(patient);
+    }
+
+    function cancelEditAtbItem() {
+      editingAtbState = null;
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (patient) renderSystemsUI(patient);
+    }
+
+    function saveEditedAtbItem(sysId, listKey, id) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const sd = ensureSystemData(patient, sysId);
+      const item = sd[listKey].find(x => x.id === id);
+      if (!item) return;
+
+      const nameEl = document.getElementById(`edit-atb-name-${id}`);
+      const startEl = document.getElementById(`edit-atb-start-${id}`);
+      const endEl = document.getElementById(`edit-atb-end-${id}`);
+
+      const newName = (nameEl?.value || '').trim();
+      if (newName) item.name = newName;
+
+      const startRaw = (startEl?.value || '').trim();
+      const parsedStart = parseAdmissionDate(startRaw);
+      item.startDate = parsedStart ? formatDateDDMMAA(parsedStart) : startRaw;
+
+      if (endEl) {
+        const endRaw = (endEl.value || '').trim();
+        const parsedEnd = parseAdmissionDate(endRaw);
+        item.endDate = parsedEnd ? formatDateDDMMAA(parsedEnd) : endRaw;
+      }
+
+      editingAtbState = null;
+      renderSystemsUI(patient);
+      saveData();
+      showToast("Antimicrobiano atualizado!");
+    }
+
+    function moveAtbItem(sysId, fromList, toList, id) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const sd = ensureSystemData(patient, sysId);
+      const idx = sd[fromList].findIndex(x => x.id === id);
+      if (idx === -1) return;
+
+      const [item] = sd[fromList].splice(idx, 1);
+      if (!sd.visibleFields.includes(toList)) {
+        sd.visibleFields.push(toList);
+      }
+
+      if (toList === 'atbsPrevios') {
+        item.endDate = item.endDate || getTodayDDMMAA();
+        editingAtbState = { listKey: 'atbsPrevios', id: item.id };
+      } else {
+        editingAtbState = null;
+      }
+
+      sd[toList].push(item);
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    function deleteAtbItem(sysId, listKey, id) {
+      if (!currentPatientId) return;
+      const patient = patients.find(p => p.id === currentPatientId);
+      if (!patient) return;
+
+      const sd = ensureSystemData(patient, sysId);
+      sd[listKey] = sd[listKey].filter(x => x.id !== id);
+      if (editingAtbState && editingAtbState.id === id) {
+        editingAtbState = null;
+      }
+      renderSystemsUI(patient);
+      saveData();
+    }
+
+    // ================= TÓPICOS (BULLETS) =================
+    function insertBullet(textareaId) {
+      const el = document.getElementById(textareaId);
+      if (!el) return;
+
+      const start = el.selectionStart || 0;
+      const end = el.selectionEnd || 0;
+      const val = el.value || '';
+      const prefix = (start > 0 && val[start - 1] !== '\n') ? '\n• ' : '• ';
+
+      el.value = val.substring(0, start) + prefix + val.substring(end);
+      const newPos = start + prefix.length;
+      el.focus();
+      el.setSelectionRange(newPos, newPos);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    function handleBulletKeyDown(e, el) {
+      if (e.key !== 'Enter') return;
+      const start = el.selectionStart || 0;
+      const val = el.value || '';
+      const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+      const currentLine = val.substring(lineStart, start);
+
+      if (/^\s*•\s+/.test(currentLine)) {
+        e.preventDefault();
+        const insertion = '\n• ';
+        el.value = val.substring(0, start) + insertion + val.substring(el.selectionEnd || start);
+        const newPos = start + insertion.length;
+        el.setSelectionRange(newPos, newPos);
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+    }
+
+    // ================= CONFIGURAÇÕES & BACKUP JSON =================
+    function openConfigModal() {
+      document.getElementById('config-modal').classList.remove('hidden');
+      if (window.lucide) lucide.createIcons();
+    }
+
+    function closeConfigModal() {
+      document.getElementById('config-modal').classList.add('hidden');
+    }
+
+    function exportData() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        patients,
+        usefulLinks: usefulLinksText,
+        notepad: notepadText
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `caderno_enfermaria_${getTodayDDMMAA().replace(/\//g, '-')}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Backup JSON baixado!");
+    }
+
+    function importData(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (evt) => {
+        try {
+          const parsed = JSON.parse(evt.target.result);
+          if (Array.isArray(parsed.patients)) {
+            patients = parsed.patients;
+            if (typeof parsed.usefulLinks === 'string') usefulLinksText = parsed.usefulLinks;
+            if (typeof parsed.notepad === 'string') notepadText = parsed.notepad;
+            syncUsefulLinksUI();
+            syncNotepadUI();
+            saveData();
+            closeConfigModal();
+            showToast("Backup restaurado com sucesso!");
+          } else {
+            showToast("Arquivo JSON inválido.");
+          }
+        } catch (err) {
+          showToast("Erro ao ler o arquivo JSON.");
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    // ================= EXPOR FUNÇÕES GLOBAIS =================
+    Object.assign(window, {
+      handlePinLogin,
+      logoutCloud,
+      togglePasswordVisibility,
+      toggleUsefulLinksPanel,
+      addNamedUsefulLink,
+      autoSaveUsefulLinks,
+      toggleNotepadPanel,
+      autoSaveNotepad,
+      autoResizeTextarea,
+      switchMainTab,
+      handleSearch,
+      toggleGlobalDailyTodo,
+      openPatientModal,
+      closePatientModal,
+      savePatientBasicInfo,
+      openEditPatientModalFromRound,
+      openRoundModal,
+      closeRoundModal,
+      toggleDischargeStatus,
+      deleteCurrentPatientPermanently,
+      addDailyLogEntry,
+      selectLabChartMetric,
+      selectControleChartMetric,
+      toggleCollapsibleSection,
+      autoSaveClinicalPanels,
+      addTodoFromRound,
+      toggleRoundTodo,
+      moveTodoCategory,
+      deleteRoundTodo,
+      toggleSystem,
+      toggleCustomSystemInput,
+      addCustomSystem,
+      toggleSystemSubfield,
+      changeSystemRows,
+      autoSaveSystemField,
+      addAtbItem,
+      startEditAtbItem,
+      cancelEditAtbItem,
+      saveEditedAtbItem,
+      moveAtbItem,
+      deleteAtbItem,
+      insertBullet,
+      handleBulletKeyDown,
+      openConfigModal,
+      closeConfigModal,
+      exportData,
+      importData
+    });
+
+    // ================= INICIALIZAÇÃO =================
+    window.addEventListener('DOMContentLoaded', () => {
+      if (window.lucide) lucide.createIcons();
+      if (sessionStorage.getItem(UNLOCK_STORAGE_KEY) === 'true') {
+        unlockAndStartApp();
+      }
+    });
+  </script>
+</body>
+</html>
